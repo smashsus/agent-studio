@@ -75,25 +75,32 @@ fun GeminiChatInputArea(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
     applyNavigationBarsPadding: Boolean = true,
-    inputTestTag: String = "prompt_input_field"
+    inputTestTag: String = "prompt_input_field",
+    githubAttachmentLabel: String? = null,
+    onClearGitHubAttachment: (() -> Unit)? = null,
+    rawChatMode: Boolean = true
 ) {
     val tokens = LocalSwissTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) tokens.primaryAccent.copy(alpha = 0.78f) else tokens.border.copy(alpha = 0.55f),
+        targetValue = if (isFocused) tokens.primaryAccent.copy(alpha = 0.78f) else tokens.glassBorder(),
         animationSpec = tween(150, easing = SwissMotion.standardEasing),
         label = "gemini_input_border"
     )
     val containerColor by animateColorAsState(
-        targetValue = if (tokens.isDark && isFocused) tokens.surface2 else tokens.surface1,
+        targetValue = if (isFocused) {
+            tokens.surface1.copy(alpha = (tokens.glassTranslucency + 0.08f).coerceIn(0.6f, 0.96f))
+        } else {
+            tokens.glassSurface(useSurface2 = false)
+        },
         animationSpec = tween(150, easing = SwissMotion.standardEasing),
         label = "gemini_input_bg"
     )
 
     val containerModifier = modifier
         .fillMaxWidth()
-        .background(tokens.background)
+        .background(Color.Transparent)
         .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
         .padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
 
@@ -113,54 +120,100 @@ fun GeminiChatInputArea(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 AnimatedVisibility(
-                    visible = pendingAttachment != null,
+                    visible = pendingAttachment != null || !githubAttachmentLabel.isNullOrBlank(),
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically()
                 ) {
-                    pendingAttachment?.let { att ->
-                        Surface(
-                            color = tokens.primaryAccent.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pendingAttachment?.let { att ->
+                            Surface(
+                                color = tokens.primaryAccent.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    imageVector = PhosphorIcons.Regular.Paperclip,
-                                    contentDescription = null,
-                                    tint = tokens.primaryAccent,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = att.name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = tokens.primaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = onClearAttachment,
-                                    modifier = Modifier.size(32.dp)
+                                Row(
+                                    modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = PhosphorIcons.Regular.X,
-                                        contentDescription = "Remove attachment",
-                                        tint = tokens.secondaryText,
+                                        imageVector = PhosphorIcons.Regular.Paperclip,
+                                        contentDescription = null,
+                                        tint = tokens.primaryAccent,
                                         modifier = Modifier.size(15.dp)
                                     )
+                                    Text(
+                                        text = att.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = tokens.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = onClearAttachment,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = PhosphorIcons.Regular.X,
+                                            contentDescription = "Remove attachment",
+                                            tint = tokens.secondaryText,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!githubAttachmentLabel.isNullOrBlank()) {
+                            Surface(
+                                color = tokens.secondaryAccent.copy(alpha = 0.13f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(0.75.dp, tokens.secondaryAccent.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = PhosphorIcons.Regular.Paperclip,
+                                        contentDescription = null,
+                                        tint = tokens.secondaryAccent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "GitHub: $githubAttachmentLabel",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = tokens.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (onClearGitHubAttachment != null) {
+                                        IconButton(
+                                            onClick = onClearGitHubAttachment,
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = PhosphorIcons.Regular.X,
+                                                contentDescription = "Remove GitHub attachment",
+                                                tint = tokens.secondaryText,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Multi-line Gemini-style prompt field
+                // Multi-line prompt field
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -188,7 +241,7 @@ fun GeminiChatInputArea(
                     )
                 }
 
-                // Bottom Action Toolbar (Attach, Voice, Schedule on left · Send / Stop on right)
+                // Bottom Action Toolbar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -199,8 +252,9 @@ fun GeminiChatInputArea(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Surface(
-                            color = tokens.surface3.copy(alpha = 0.7f),
+                            color = tokens.glassSurface(useSurface2 = true),
                             shape = CircleShape,
+                            border = BorderStroke(0.6.dp, tokens.glassBorder()),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
                                 .clip(CircleShape)
@@ -235,13 +289,14 @@ fun GeminiChatInputArea(
                         }
 
                         AnimatedVisibility(
-                            visible = !isRunning && inputText.isNotBlank(),
+                            visible = !rawChatMode && !isRunning && inputText.isNotBlank(),
                             enter = fadeIn(),
                             exit = fadeOut()
                         ) {
                             Surface(
-                                color = tokens.surface3.copy(alpha = 0.6f),
+                                color = tokens.glassSurface(useSurface2 = true),
                                 shape = CircleShape,
+                                border = BorderStroke(0.6.dp, tokens.glassBorder()),
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable(onClick = onScheduleBackground)
@@ -299,7 +354,7 @@ fun GeminiChatInputArea(
                                 imageVector = PhosphorIcons.Fill.ArrowUp,
                                 contentDescription = "Send",
                                 tint = if (canSend) {
-                                    if (tokens.isDark) tokens.background else Color.White
+                                    if (tokens.isDark) Color(0xFF0A1324) else Color.White
                                 } else tokens.mutedText,
                                 modifier = Modifier.size(19.dp)
                             )

@@ -13,6 +13,7 @@ data class ConversationSummary(
     val createdAt: Long,
     val updatedAt: Long,
     val isPinned: Boolean,
+    val lastModelId: String?,
     val messageCount: Int,
     val lastMessagePreview: String?
 )
@@ -24,7 +25,7 @@ interface ConversationDao {
 
     @Query(
         """
-        SELECT c.id, c.title, c.createdAt, c.updatedAt, c.isPinned,
+        SELECT c.id, c.title, c.createdAt, c.updatedAt, c.isPinned, c.lastModelId,
                (SELECT COUNT(*) FROM messages m WHERE m.conversationId = c.id) AS messageCount,
                (SELECT m2.content FROM messages m2 WHERE m2.conversationId = c.id ORDER BY m2.timestamp DESC, m2.id DESC LIMIT 1) AS lastMessagePreview
         FROM conversations c
@@ -32,6 +33,36 @@ interface ConversationDao {
         """
     )
     fun observeConversationSummaries(): Flow<List<ConversationSummary>>
+
+    @Query(
+        """
+        SELECT DISTINCT c.*
+        FROM conversations c
+        WHERE c.id != :excludeConversationId
+          AND (
+              LOWER(TRIM(COALESCE(c.lastModelId, ''))) = :normalizedModelId
+              OR EXISTS (
+                  SELECT 1 FROM messages m
+                  WHERE m.conversationId = c.id
+                    AND (
+                        LOWER(TRIM(COALESCE(m.modelId, ''))) = :normalizedModelId
+                        OR (m.role = 'ASSISTANT' AND (
+                            LOWER(TRIM(COALESCE(m.toolName, ''))) = :normalizedModelId
+                            OR LOWER(TRIM(COALESCE(m.toolName, ''))) LIKE :modelPrefixPattern
+                        ))
+                    )
+              )
+          )
+        ORDER BY c.updatedAt DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun findRecentConversationsForModel(
+        excludeConversationId: Long,
+        normalizedModelId: String,
+        modelPrefixPattern: String,
+        limit: Int
+    ): List<ConversationEntity>
 
     @Query("SELECT * FROM conversations WHERE id = :id")
     suspend fun getById(id: Long): ConversationEntity?
@@ -41,6 +72,9 @@ interface ConversationDao {
 
     @Query("UPDATE conversations SET title = :title, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateTitle(id: Long, title: String, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE conversations SET lastModelId = :modelId, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateLastModel(id: Long, modelId: String, updatedAt: Long = System.currentTimeMillis())
 
     @Query("UPDATE conversations SET isPinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: Long, pinned: Boolean)

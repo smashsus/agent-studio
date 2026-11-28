@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -52,13 +53,20 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Bell
 import com.adamglin.phosphoricons.regular.Brain
 import com.adamglin.phosphoricons.regular.ChartBar
+import com.adamglin.phosphoricons.regular.ClockCounterClockwise
+import com.adamglin.phosphoricons.regular.Folder
 import com.adamglin.phosphoricons.regular.Gauge
 import com.adamglin.phosphoricons.regular.HandTap
+import com.adamglin.phosphoricons.regular.House
+import com.adamglin.phosphoricons.regular.Key
+import com.adamglin.phosphoricons.regular.LockSimple
 import com.adamglin.phosphoricons.regular.Palette
+import com.adamglin.phosphoricons.regular.PlugsConnected
 import com.adamglin.phosphoricons.regular.ShieldCheck
 import com.adamglin.phosphoricons.regular.SlidersHorizontal
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.Wrench
+import com.example.github.GitHubAuthState
 import com.example.settings.AutonomyLevel
 import com.example.ui.MainViewModel
 import com.example.ui.components.SwissDivider
@@ -77,13 +85,21 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onOpenProviders: () -> Unit = {},
+    onOpenWorkspace: () -> Unit = {},
+    onOpenActivity: () -> Unit = {},
+    onOpenFiles: () -> Unit = {},
+    onOpenMemory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val tokens = LocalSwissTokens.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val tokenUsage by viewModel.tokenUsage.collectAsStateWithLifecycle()
+    val gitHubAuth by viewModel.gitHubAuthState.collectAsStateWithLifecycle()
+    val savedProviders by viewModel.savedProviders.collectAsStateWithLifecycle()
+    val activeProviderId by viewModel.activeProviderId.collectAsStateWithLifecycle()
 
     var modelIdInput by remember(settings.modelId) { mutableStateOf(settings.modelId) }
     var baseUrlInput by remember(settings.customBaseUrl) { mutableStateOf(settings.customBaseUrl) }
@@ -92,6 +108,16 @@ fun SettingsScreen(
     var maxStepsSlider by remember(settings.maxSteps) { mutableFloatStateOf(settings.maxSteps.toFloat()) }
     var retrySlider by remember(settings.retryLimit) { mutableFloatStateOf(settings.retryLimit.toFloat()) }
     var timeoutSlider by remember(settings.timeoutSeconds) { mutableFloatStateOf(settings.timeoutSeconds.toFloat()) }
+
+    var contextBudgetSlider by remember(settings.localContextTokenBudget) {
+        mutableFloatStateOf(settings.localContextTokenBudget.toFloat())
+    }
+    var contextMaxDocsSlider by remember(settings.localContextMaxDocs) {
+        mutableFloatStateOf(settings.localContextMaxDocs.toFloat())
+    }
+    var glassTranslucencySlider by remember(settings.glassTranslucency) {
+        mutableFloatStateOf(settings.glassTranslucency)
+    }
 
     var showClearDataDialog by rememberSaveable { mutableStateOf(false) }
     var showTokenUsageSheet by rememberSaveable { mutableStateOf(false) }
@@ -103,15 +129,17 @@ fun SettingsScreen(
         notifGranted = granted
     }
 
+    val activeProvider = savedProviders.firstOrNull { it.id == activeProviderId }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(tokens.background)
+            .background(Color.Transparent)
             .imePadding()
     ) {
         SwissTopBar(
             title = "Settings",
-            subtitle = "Model, autonomy, permissions & theme",
+            subtitle = "Raw chat, context, skills, glass UI & model",
             onBack = onBack
         )
 
@@ -120,6 +148,253 @@ fun SettingsScreen(
             contentPadding = PaddingValues(SwissGeometry.screenPadding),
             verticalArrangement = Arrangement.spacedBy(SwissGeometry.sectionSpacing)
         ) {
+            // Raw Chat & Context Controls
+            item {
+                SwissSectionHeader(title = "Conversation & Context")
+                SwissSurfaceCard(padding = PaddingValues(0.dp)) {
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.SlidersHorizontal,
+                        title = "Raw Chat Mode (Default)",
+                        description = "Zero prior context, no mandatory instruction wrapper, no forced agent orchestration or tool calls",
+                        currentValue = if (settings.rawChatMode) "Raw Chat active" else "Agent Tools active",
+                        trailing = {
+                            Switch(
+                                checked = settings.rawChatMode,
+                                onCheckedChange = { viewModel.setRawChatMode(it) },
+                                modifier = Modifier.testTag("settings_raw_chat_switch")
+                            )
+                        }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Folder,
+                        title = "Auto-Retrieve Local Context",
+                        description = "Search /local_context/ before sending and stage relevant Markdown excerpts in the Local Context Window",
+                        currentValue = if (settings.localContextAutoRetrieve) {
+                            "${settings.localContextTokenBudget} tok · ${settings.localContextMaxDocs} docs"
+                        } else {
+                            "Manual staging only"
+                        },
+                        trailing = {
+                            Switch(
+                                checked = settings.localContextAutoRetrieve,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setLocalContextPreferences(
+                                        enabled,
+                                        contextBudgetSlider.roundToInt(),
+                                        contextMaxDocsSlider.roundToInt()
+                                    )
+                                },
+                                modifier = Modifier.testTag("settings_auto_retrieve_context_switch")
+                            )
+                        }
+                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = SwissGeometry.cardPadding, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "Local Context Budget: ${contextBudgetSlider.roundToInt()} tokens",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.secondaryText
+                        )
+                        Slider(
+                            value = contextBudgetSlider,
+                            onValueChange = { contextBudgetSlider = it },
+                            valueRange = 400f..4000f,
+                            onValueChangeFinished = {
+                                viewModel.setLocalContextPreferences(
+                                    settings.localContextAutoRetrieve,
+                                    contextBudgetSlider.roundToInt(),
+                                    contextMaxDocsSlider.roundToInt()
+                                )
+                            }
+                        )
+                        Text(
+                            "Max Context Excerpts: ${contextMaxDocsSlider.roundToInt()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.secondaryText
+                        )
+                        Slider(
+                            value = contextMaxDocsSlider,
+                            onValueChange = { contextMaxDocsSlider = it },
+                            valueRange = 1f..12f,
+                            onValueChangeFinished = {
+                                viewModel.setLocalContextPreferences(
+                                    settings.localContextAutoRetrieve,
+                                    contextBudgetSlider.roundToInt(),
+                                    contextMaxDocsSlider.roundToInt()
+                                )
+                            }
+                        )
+                    }
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Wrench,
+                        title = "Auto-Match SKILL.md",
+                        description = "Activate matching enabled skills by trigger keywords; never injects all skills at once",
+                        currentValue = if (settings.skillsAutoMatch) "Auto-match enabled" else "Manual arming only",
+                        trailing = {
+                            Switch(
+                                checked = settings.skillsAutoMatch,
+                                onCheckedChange = { viewModel.setSkillsAutoMatch(it) },
+                                modifier = Modifier.testTag("settings_skills_auto_match_switch")
+                            )
+                        }
+                    )
+                }
+            }
+
+            // Glass UI & Theme Controls
+            item {
+                SwissSectionHeader(title = "Glass UI & Appearance")
+                SwissSurfaceCard(padding = PaddingValues(0.dp)) {
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Palette,
+                        title = "Theme Palette",
+                        description = "Frosted Glass Light/Dark and low-saturation surfaces",
+                        currentValue = settings.themeMode.label
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = SwissGeometry.cardPadding, end = SwissGeometry.cardPadding, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ThemeMode.entries.forEach { mode ->
+                            val selected = settings.themeMode == mode
+                            FilterChip(
+                                selected = selected,
+                                onClick = { viewModel.setThemeMode(mode) },
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(mode.swatchColor)
+                                    )
+                                },
+                                label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = tokens.surface2,
+                                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.16f),
+                                    selectedLabelColor = tokens.primaryAccent
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = tokens.border.copy(alpha = 0.45f),
+                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.55f)
+                                )
+                            )
+                        }
+                    }
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Palette,
+                        title = "Ambient Glass Blur",
+                        description = "Soft blurred ambient light layer behind frosted panels",
+                        trailing = {
+                            Switch(
+                                checked = settings.glassBlurEnabled,
+                                onCheckedChange = { viewModel.setGlassAppearance(it, glassTranslucencySlider) },
+                                modifier = Modifier.testTag("settings_glass_blur_switch")
+                            )
+                        }
+                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = SwissGeometry.cardPadding, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "Surface Translucency: ${(glassTranslucencySlider * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.secondaryText
+                        )
+                        Slider(
+                            value = glassTranslucencySlider,
+                            onValueChange = { glassTranslucencySlider = it },
+                            valueRange = 0.55f..0.95f,
+                            onValueChangeFinished = {
+                                viewModel.setGlassAppearance(settings.glassBlurEnabled, glassTranslucencySlider)
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Providers, GitHub & Classic Tools Access
+            item {
+                SwissSectionHeader(title = "Providers, GitHub & Tools")
+                SwissSurfaceCard(padding = PaddingValues(0.dp)) {
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.PlugsConnected,
+                        title = "AI Providers & Web Auth",
+                        description = "Manage OpenAI-compatible profiles, API keys & web session bridge",
+                        currentValue = activeProvider?.name ?: "Configure provider",
+                        onClick = onOpenProviders,
+                        trailing = {
+                            SwissOutlinedButton(text = "Open", onClick = onOpenProviders)
+                        }
+                    )
+                    SwissDivider()
+                    val ghSummary = when (val gh = gitHubAuth) {
+                        is GitHubAuthState.Authenticated -> "Connected as @${gh.login}"
+                        is GitHubAuthState.DeviceFlowPending -> "Pending browser authorization"
+                        else -> "Not connected"
+                    }
+                    SwissSettingRow(
+                        icon = if (gitHubAuth is GitHubAuthState.Authenticated) PhosphorIcons.Regular.LockSimple else PhosphorIcons.Regular.Key,
+                        title = "GitHub Credentials",
+                        description = "Stored encrypted with Android Keystore; never shared in chat prompts",
+                        currentValue = ghSummary,
+                        trailing = {
+                            if (gitHubAuth is GitHubAuthState.Authenticated) {
+                                SwissOutlinedButton(
+                                    text = "Disconnect",
+                                    onClick = { viewModel.signOutGitHub() },
+                                    tint = tokens.error
+                                )
+                            }
+                        }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.House,
+                        title = "Workspace Launchpad",
+                        description = "Quick mission launchpad, active plan & tool shortcut overview",
+                        onClick = onOpenWorkspace,
+                        trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenWorkspace) }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.ClockCounterClockwise,
+                        title = "Activity & Execution Logs",
+                        description = "Inspect step plans, tool timelines & swarm events",
+                        onClick = onOpenActivity,
+                        trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenActivity) }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Folder,
+                        title = "Files & Shell Sandbox",
+                        description = "Agent Studio workspace directory, JS/Shell runners & HTML previews",
+                        onClick = onOpenFiles,
+                        trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenFiles) }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Brain,
+                        title = "Room Memory Store",
+                        description = "Manage legacy Room long-term facts & task summaries",
+                        onClick = onOpenMemory,
+                        trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenMemory) }
+                    )
+                }
+            }
+
             // Model & Endpoint Configuration
             item {
                 SwissSectionHeader(title = "Model & Endpoint")
@@ -141,7 +416,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = baseUrlInput,
                         onValueChange = { baseUrlInput = it },
-                        label = { Text("HTTPS Base URL") },
+                        label = { Text("Base URL (HTTPS or http://localhost:3001/v1)") },
                         singleLine = true,
                         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
@@ -154,9 +429,9 @@ fun SettingsScreen(
                 }
             }
 
-            // Autonomy Policy
+            // Autonomy Policy (used when Agent Tools Mode is enabled)
             item {
-                SwissSectionHeader(title = "Autonomy Policy")
+                SwissSectionHeader(title = "Autonomy Policy (Agent Tools Mode)")
                 SwissSurfaceCard(padding = PaddingValues(0.dp)) {
                     AutonomyLevel.entries.forEachIndexed { idx, level ->
                         Row(
@@ -322,14 +597,14 @@ fun SettingsScreen(
                 }
             }
 
-            // Memory & Appearance
+            // Memory & Token Usage
             item {
-                SwissSectionHeader(title = "Memory & Appearance")
+                SwissSectionHeader(title = "Memory & Token Usage")
                 SwissSurfaceCard(padding = PaddingValues(0.dp)) {
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Brain,
                         title = "Inject Long-Term Memory",
-                        description = "Include approved facts in agent context",
+                        description = "Include approved Room facts when Agent Tools Mode is active",
                         trailing = {
                             Switch(
                                 checked = settings.longTermMemoryEnabled,
@@ -341,7 +616,7 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Brain,
                         title = "Auto-Save Task Summaries",
-                        description = "Store completed mission outcomes in Task Memory",
+                        description = "Store completed agent outcomes in Task Memory",
                         trailing = {
                             Switch(
                                 checked = settings.autoSummarizeTasks,
@@ -349,6 +624,46 @@ fun SettingsScreen(
                             )
                         }
                     )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Brain,
+                        title = "Context Mate (Same-Model History)",
+                        description = "Optionally include context from at least the last ${settings.contextMateChatCount} chats using the same model",
+                        currentValue = if (settings.contextMateEnabled) "Last ${settings.contextMateChatCount} chats" else "Disabled",
+                        trailing = {
+                            Switch(
+                                checked = settings.contextMateEnabled,
+                                onCheckedChange = {
+                                    viewModel.setContextMatePreferences(it, settings.contextMateChatCount)
+                                },
+                                modifier = Modifier.testTag("settings_context_mate_switch")
+                            )
+                        }
+                    )
+                    if (settings.contextMateEnabled) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = SwissGeometry.cardPadding, end = SwissGeometry.cardPadding, bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(10, 15, 20, 25).forEach { count ->
+                                val selected = settings.contextMateChatCount == count
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.setContextMatePreferences(true, count) },
+                                    label = { Text("Last $count chats", style = MaterialTheme.typography.labelSmall) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = tokens.surface2,
+                                        selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
+                                        selectedLabelColor = tokens.primaryAccent
+                                    )
+                                )
+                            }
+                        }
+                    }
                     SwissDivider()
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.ChartBar,
@@ -363,56 +678,13 @@ fun SettingsScreen(
                             )
                         }
                     )
-                    SwissDivider()
-                    SwissSettingRow(
-                        icon = PhosphorIcons.Regular.Palette,
-                        title = "Light Theme Palette",
-                        description = "Gentle low-saturation light themes (Pure White default)",
-                        currentValue = settings.themeMode.label
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(start = SwissGeometry.cardPadding, end = SwissGeometry.cardPadding, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ThemeMode.entries.forEach { mode ->
-                            val selected = settings.themeMode == mode
-                            FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.setThemeMode(mode) },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(12.dp)
-                                            .clip(CircleShape)
-                                            .background(mode.swatchColor)
-                                    )
-                                },
-                                label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = tokens.surface2,
-                                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                    selectedLabelColor = tokens.primaryAccent
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = selected,
-                                    borderColor = tokens.border.copy(alpha = 0.45f),
-                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.5f)
-                                )
-                            )
-                        }
-                    }
                 }
             }
 
-            // Tool Permissions
+            // Tool Permissions (kept separate from skill descriptions)
             item {
                 SwissSectionHeader(
-                    title = "Tool Capabilities",
+                    title = "Runtime Tool Capabilities",
                     trailingText = "${viewModel.toolDefinitions.size} registered"
                 )
             }

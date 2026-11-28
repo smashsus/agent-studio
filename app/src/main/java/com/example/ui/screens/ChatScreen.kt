@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,16 +74,23 @@ import com.adamglin.phosphoricons.regular.ArrowDown
 import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.ChatsCircle
+import com.adamglin.phosphoricons.regular.Folder
 import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.regular.Wrench
 import com.example.authentication.ProviderMode
 import com.example.database.ConversationSummary
+import com.example.skills.ActivatedSkillInfo
 import com.example.ui.MainViewModel
 import com.example.ui.components.AgentManagerSheet
 import com.example.ui.components.ApprovalCheckpointPanel
 import com.example.ui.components.AssistantEditorialMessage
 import com.example.ui.components.ChatHistorySheet
+import com.example.ui.components.ContextMateSheet
 import com.example.ui.components.GeminiChatInputArea
+import com.example.ui.components.GlassDrawerToggleButton
 import com.example.ui.components.LiveExecutionProgressCard
+import com.example.ui.components.LocalContextWindowSheet
+import com.example.ui.components.LocalGlassDrawerOpener
 import com.example.ui.components.ModelSelectorSheet
 import com.example.ui.components.SwarmConfigSheet
 import com.example.ui.components.SwissDivider
@@ -100,7 +108,7 @@ import kotlinx.coroutines.launch
 fun ChatScreen(
     viewModel: MainViewModel,
     initialDraft: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onNavigateToAuth: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -118,12 +126,19 @@ fun ChatScreen(
     val agentProfiles by viewModel.agentProfiles.collectAsStateWithLifecycle()
     val activeAgentId by viewModel.activeAgentId.collectAsStateWithLifecycle()
     val swarmConfig by viewModel.swarmConfig.collectAsStateWithLifecycle()
+    val contextMateBundle by viewModel.contextMateBundle.collectAsStateWithLifecycle()
+    val contextStageState by viewModel.contextStageState.collectAsStateWithLifecycle()
+    val contextFiles by viewModel.contextFiles.collectAsStateWithLifecycle()
+    val lastActivatedSkills by viewModel.lastActivatedSkills.collectAsStateWithLifecycle()
+    val gitHubContextAttachment by viewModel.gitHubContextAttachment.collectAsStateWithLifecycle()
 
     var inputText by rememberSaveable(initialDraft) { mutableStateOf(initialDraft) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var showAgentSheet by remember { mutableStateOf(false) }
     var showModelSheet by remember { mutableStateOf(false) }
     var showSwarmSheet by remember { mutableStateOf(false) }
+    var showContextMateSheet by remember { mutableStateOf(false) }
+    var showLocalContextSheet by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -192,27 +207,56 @@ fun ChatScreen(
         effectiveModelId.ifBlank { "Pick Model" }
     }
 
+    val stagedContextCount = contextStageState.excerpts.count { it.included }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(tokens.background)
+            .background(Color.Transparent)
             .imePadding()
     ) {
-        // Minimal, Distraction-Free Chat Top Bar
+        // Minimal Frosted Glass Chat Top Bar
         ChatTopBar(
             activeSummary = activeSummary,
             agentHandle = activeAgent?.handle ?: "@build",
             runtimeLabel = runtimeLabel,
             modelMissing = preferredMode != ProviderMode.WEB_SESSION && effectiveModelId.isBlank(),
+            rawChatMode = settings.rawChatMode,
+            stagedContextCount = stagedContextCount,
             swarmEnabled = swarmConfig.enabled,
             swarmAgentCount = swarmConfig.members.size,
+            contextMateEnabled = settings.contextMateEnabled,
+            contextMateLinkedCount = contextMateBundle?.matchedChats?.size ?: 0,
+            contextMateTargetCount = settings.contextMateChatCount,
             onBack = onBack,
+            onToggleRawChatMode = { viewModel.setRawChatMode(!settings.rawChatMode) },
+            onOpenLocalContextWindow = {
+                if (inputText.isNotBlank() && settings.localContextAutoRetrieve) {
+                    viewModel.prepareLocalContextForDraft(inputText)
+                } else {
+                    viewModel.refreshLocalContext()
+                }
+                showLocalContextSheet = true
+            },
             onOpenHistory = { showHistorySheet = true },
             onOpenAgents = { showAgentSheet = true },
             onOpenModels = { showModelSheet = true },
             onOpenSwarm = { showSwarmSheet = true },
+            onOpenContextMate = {
+                viewModel.refreshContextMate()
+                showContextMateSheet = true
+            },
             onNewThread = { viewModel.createNewConversation() }
         )
+
+        // Activated Skills Indicator Strip (transparency for selective SKILL.md activation)
+        AnimatedVisibility(
+            visible = lastActivatedSkills.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            ActivatedSkillsStrip(skills = lastActivatedSkills)
+        }
 
         // Human Approval Checkpoint (only appears when needed)
         AnimatedVisibility(
@@ -271,6 +315,12 @@ fun ChatScreen(
             if (messages.isEmpty() && !executionState.isRunning) {
                 EmptyChatConversationState(
                     runtimeLabel = runtimeLabel,
+                    rawChatMode = settings.rawChatMode,
+                    stagedContextCount = stagedContextCount,
+                    onOpenLocalContextWindow = {
+                        viewModel.refreshLocalContext()
+                        showLocalContextSheet = true
+                    },
                     onSelectSuggestion = { suggestion -> inputText = suggestion },
                     modifier = Modifier
                         .fillMaxSize()
@@ -341,7 +391,7 @@ fun ChatScreen(
                         }
                     },
                     shape = CircleShape,
-                    containerColor = tokens.surface2,
+                    containerColor = tokens.glassSurface(useSurface2 = true),
                     contentColor = tokens.primaryAccent,
                     modifier = Modifier.testTag("chat_scroll_to_bottom_button")
                 ) {
@@ -354,12 +404,13 @@ fun ChatScreen(
             }
         }
 
-        // Gemini Agent Style Material 3 Input Area
+        // Frosted Glass Material 3 Input Area
         GeminiChatInputArea(
             inputText = inputText,
             onInputChange = { inputText = it },
             placeholder = when {
-                preferredMode == ProviderMode.WEB_SESSION -> "Ask Web Session..."
+                preferredMode == ProviderMode.WEB_SESSION -> "Message Web Session..."
+                settings.rawChatMode -> "Message ${effectiveModelId.ifBlank { "Model" }} (Raw Chat)..."
                 swarmConfig.enabled -> "Ask ${swarmConfig.members.size}-agent Swarm..."
                 else -> "Ask ${effectiveModelId.ifBlank { activeAgent?.name ?: "Agent" }}..."
             },
@@ -391,7 +442,35 @@ fun ChatScreen(
             },
             onStop = { viewModel.stopExecution() },
             applyNavigationBarsPadding = false,
-            inputTestTag = "chat_prompt_input"
+            inputTestTag = "chat_prompt_input",
+            githubAttachmentLabel = gitHubContextAttachment?.let { "${it.repoFullName}: ${it.path}" },
+            onClearGitHubAttachment = { viewModel.clearGitHubAttachment() },
+            rawChatMode = settings.rawChatMode
+        )
+    }
+
+    if (showLocalContextSheet) {
+        LocalContextWindowSheet(
+            draftQuery = inputText,
+            stageState = contextStageState,
+            contextFiles = contextFiles,
+            autoRetrieveEnabled = settings.localContextAutoRetrieve,
+            tokenBudget = settings.localContextTokenBudget,
+            maxDocs = settings.localContextMaxDocs,
+            onDismiss = { showLocalContextSheet = false },
+            onUpdatePreferences = { auto, budget, max ->
+                viewModel.setLocalContextPreferences(auto, budget, max)
+            },
+            onRefreshForDraft = { query -> viewModel.prepareLocalContextForDraft(query) },
+            onEditExcerpt = { id, content -> viewModel.editStagedExcerpt(id, content) },
+            onSaveExcerptToDisk = { id -> viewModel.saveStagedExcerptToDisk(id) },
+            onToggleIncludeExcerpt = { id -> viewModel.toggleIncludeStagedExcerpt(id) },
+            onRemoveExcerpt = { id -> viewModel.removeStagedExcerpt(id) },
+            onTogglePinFile = { path -> viewModel.togglePinContextFile(path) },
+            onSearchSections = { query -> viewModel.searchContextSections(query) },
+            onAddSection = { section -> viewModel.addContextSectionToStage(section) },
+            onAddFile = { path -> viewModel.addContextFileToStage(path) },
+            onClearStaged = { viewModel.clearStagedContext() }
         )
     }
 
@@ -472,6 +551,19 @@ fun ChatScreen(
             onResetDefaults = { viewModel.resetSwarmDefaults() }
         )
     }
+
+    if (showContextMateSheet) {
+        ContextMateSheet(
+            enabled = settings.contextMateEnabled,
+            chatDepth = settings.contextMateChatCount,
+            activeModelId = effectiveModelId,
+            bundle = contextMateBundle,
+            onDismiss = { showContextMateSheet = false },
+            onToggleEnabled = { viewModel.setContextMatePreferences(it, settings.contextMateChatCount) },
+            onSelectChatDepth = { depth -> viewModel.setContextMatePreferences(true, depth) },
+            onOpenConversation = { convId -> viewModel.selectConversation(convId) }
+        )
+    }
 }
 
 @Composable
@@ -480,20 +572,29 @@ private fun ChatTopBar(
     agentHandle: String,
     runtimeLabel: String,
     modelMissing: Boolean,
+    rawChatMode: Boolean,
+    stagedContextCount: Int,
     swarmEnabled: Boolean,
     swarmAgentCount: Int,
-    onBack: () -> Unit,
+    contextMateEnabled: Boolean,
+    contextMateLinkedCount: Int,
+    contextMateTargetCount: Int,
+    onBack: (() -> Unit)?,
+    onToggleRawChatMode: () -> Unit,
+    onOpenLocalContextWindow: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenAgents: () -> Unit,
     onOpenModels: () -> Unit,
     onOpenSwarm: () -> Unit,
+    onOpenContextMate: () -> Unit,
     onNewThread: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
+    val openDrawer = LocalGlassDrawerOpener.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.background)
+            .background(tokens.glassSurface(useSurface2 = false))
     ) {
         Row(
             modifier = Modifier
@@ -507,27 +608,35 @@ private fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                Surface(
-                    color = tokens.surface2,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .defaultMinSize(minWidth = SwissGeometry.minTouchTarget, minHeight = SwissGeometry.minTouchTarget)
-                        .clip(CircleShape)
-                        .clickable(onClick = onBack)
-                        .testTag("chat_back_button")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = PhosphorIcons.Regular.ArrowLeft,
-                            contentDescription = "Back to Home",
-                            tint = tokens.primaryText,
-                            modifier = Modifier.size(19.dp)
-                        )
+                if (onBack != null) {
+                    Surface(
+                        color = tokens.glassSurface(useSurface2 = true),
+                        shape = CircleShape,
+                        border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .defaultMinSize(minWidth = SwissGeometry.minTouchTarget, minHeight = SwissGeometry.minTouchTarget)
+                            .clip(CircleShape)
+                            .clickable(onClick = onBack)
+                            .testTag("chat_back_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = PhosphorIcons.Regular.ArrowLeft,
+                                contentDescription = "Back",
+                                tint = tokens.primaryText,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(10.dp))
+                } else if (openDrawer != null) {
+                    GlassDrawerToggleButton(
+                        onClick = openDrawer,
+                        testTag = "chat_drawer_toggle_button"
+                    )
+                    Spacer(Modifier.width(10.dp))
                 }
-
-                Spacer(Modifier.width(10.dp))
 
                 Column(
                     modifier = Modifier
@@ -568,28 +677,74 @@ private fun ChatTopBar(
                         )
                     }
 
-                    // OpenCode-style interactive Agent (@handle) · Model ID selector strip
+                    // Interactive Mode, Local Context Window, Agent & Model Strip
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState())
                     ) {
                         Surface(
-                            color = tokens.secondaryAccent.copy(alpha = 0.12f),
+                            color = if (rawChatMode) {
+                                tokens.primaryAccent.copy(alpha = 0.14f)
+                            } else {
+                                tokens.secondaryAccent.copy(alpha = 0.15f)
+                            },
                             shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (rawChatMode) tokens.primaryAccent.copy(alpha = 0.35f)
+                                else tokens.secondaryAccent.copy(alpha = 0.35f)
+                            ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClick = onOpenAgents)
-                                .testTag("chat_agent_picker_button")
+                                .clickable(onClick = onToggleRawChatMode)
+                                .testTag("chat_raw_mode_toggle")
                         ) {
                             Text(
-                                text = agentHandle,
+                                text = if (rawChatMode) "Raw Chat" else "Agent Tools",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                 fontWeight = FontWeight.SemiBold,
-                                color = tokens.secondaryAccent,
+                                color = if (rawChatMode) tokens.primaryAccent else tokens.secondaryAccent,
                                 maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
+                        }
+
+                        Surface(
+                            color = if (stagedContextCount > 0) {
+                                tokens.success.copy(alpha = 0.14f)
+                            } else {
+                                tokens.glassSurface(useSurface2 = true)
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (stagedContextCount > 0) tokens.success.copy(alpha = 0.4f) else tokens.glassBorder()
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onOpenLocalContextWindow)
+                                .testTag("chat_local_context_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = PhosphorIcons.Regular.Folder,
+                                    contentDescription = null,
+                                    tint = if (stagedContextCount > 0) tokens.success else tokens.secondaryText,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = if (stagedContextCount > 0) "Local Ctx ($stagedContextCount)" else "Local Ctx",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                    fontWeight = if (stagedContextCount > 0) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (stagedContextCount > 0) tokens.success else tokens.secondaryText,
+                                    maxLines = 1
+                                )
+                            }
                         }
 
                         Surface(
@@ -606,23 +761,66 @@ private fun ChatTopBar(
                                 color = if (modelMissing) tokens.warning else tokens.primaryAccent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
 
+                        if (!rawChatMode) {
+                            Surface(
+                                color = tokens.secondaryAccent.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(onClick = onOpenAgents)
+                                    .testTag("chat_agent_picker_button")
+                            ) {
+                                Text(
+                                    text = agentHandle,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = tokens.secondaryAccent,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+
+                            Surface(
+                                color = if (swarmEnabled) tokens.success.copy(alpha = 0.14f) else tokens.glassSurface(useSurface2 = true),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(onClick = onOpenSwarm)
+                                    .testTag("chat_swarm_picker_button")
+                            ) {
+                                Text(
+                                    text = if (swarmEnabled) "Swarm x$swarmAgentCount" else "Swarm",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                    fontWeight = if (swarmEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (swarmEnabled) tokens.success else tokens.secondaryText,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
                         Surface(
-                            color = if (swarmEnabled) tokens.success.copy(alpha = 0.14f) else tokens.surface2,
+                            color = if (contextMateEnabled) tokens.primaryAccent.copy(alpha = 0.10f) else tokens.glassSurface(useSurface2 = true),
                             shape = RoundedCornerShape(6.dp),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClick = onOpenSwarm)
-                                .testTag("chat_swarm_picker_button")
+                                .clickable(onClick = onOpenContextMate)
+                                .testTag("chat_context_mate_button")
                         ) {
+                            val label = if (contextMateEnabled) {
+                                "Mate $contextMateLinkedCount/$contextMateTargetCount"
+                            } else {
+                                "Mate Off"
+                            }
                             Text(
-                                text = if (swarmEnabled) "Swarm x$swarmAgentCount" else "Swarm",
+                                text = label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                fontWeight = if (swarmEnabled) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (swarmEnabled) tokens.success else tokens.secondaryText,
+                                fontWeight = if (contextMateEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (contextMateEnabled) tokens.primaryAccent else tokens.secondaryText,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -668,18 +866,78 @@ private fun ChatTopBar(
 }
 
 @Composable
+private fun ActivatedSkillsStrip(
+    skills: List<ActivatedSkillInfo>
+) {
+    val tokens = LocalSwissTokens.current
+    Surface(
+        color = tokens.glassSurface(useSurface2 = true),
+        border = BorderStroke(0.75.dp, tokens.glassBorder()),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("chat_activated_skills_strip")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = PhosphorIcons.Regular.Wrench,
+                contentDescription = null,
+                tint = tokens.primaryAccent,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = "Skills active:",
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.secondaryText
+            )
+            skills.forEach { sk ->
+                Surface(
+                    color = tokens.primaryAccent.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "${sk.name} (${sk.reason})",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                        color = tokens.primaryAccent,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EmptyChatConversationState(
     runtimeLabel: String,
+    rawChatMode: Boolean,
+    stagedContextCount: Int,
+    onOpenLocalContextWindow: () -> Unit,
     onSelectSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
-    val suggestions = listOf(
-        "Summarize workspace files",
-        "Inspect shell & system tools",
-        "Draft a Markdown plan",
-        "Build a quick HTML tool"
-    )
+    val suggestions = if (rawChatMode) {
+        listOf(
+            "Explain a technical concept clearly",
+            "Review or refactor a code snippet",
+            "Compare two architectural approaches",
+            "Draft clean technical documentation"
+        )
+    } else {
+        listOf(
+            "Summarize workspace files",
+            "Inspect shell & system tools",
+            "Draft a Markdown plan",
+            "Build a quick HTML tool"
+        )
+    }
 
     Column(
         modifier = modifier,
@@ -687,16 +945,17 @@ private fun EmptyChatConversationState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
-            color = tokens.primaryAccent.copy(alpha = 0.12f),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.size(56.dp)
+            color = tokens.glassSurface(useSurface2 = true),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+            modifier = Modifier.size(60.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = PhosphorIcons.Duotone.Sparkle,
                     contentDescription = null,
                     tint = tokens.primaryAccent,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }
@@ -704,7 +963,7 @@ private fun EmptyChatConversationState(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = "How can I help?",
+            text = if (rawChatMode) "Raw Chat Ready" else "Agent Tools Ready",
             style = MaterialTheme.typography.headlineMedium,
             color = tokens.primaryText,
             textAlign = TextAlign.Center
@@ -713,14 +972,52 @@ private fun EmptyChatConversationState(
         Spacer(Modifier.height(6.dp))
 
         Text(
-            text = "Running on $runtimeLabel · Clean conversation space",
+            text = if (rawChatMode) {
+                "$runtimeLabel · Zero prior context by default"
+            } else {
+                "$runtimeLabel · Tools, planning & Swarm enabled"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = tokens.secondaryText,
             textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 300.dp)
+            modifier = Modifier.widthIn(max = 320.dp)
         )
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(14.dp))
+
+        Surface(
+            color = tokens.glassSurface(useSurface2 = false),
+            shape = CircleShape,
+            border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onOpenLocalContextWindow)
+                .testTag("empty_open_local_context_button")
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = PhosphorIcons.Regular.Folder,
+                    contentDescription = null,
+                    tint = tokens.primaryAccent,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = if (stagedContextCount > 0) {
+                        "Local Context Window · $stagedContextCount selected"
+                    } else {
+                        "Open Local Context Window (Optional)"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.primaryText
+                )
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
 
         Row(
             modifier = Modifier
@@ -730,9 +1027,9 @@ private fun EmptyChatConversationState(
         ) {
             suggestions.forEach { suggestion ->
                 Surface(
-                    color = tokens.surface1,
+                    color = tokens.glassSurface(useSurface2 = false),
                     shape = CircleShape,
-                    border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.6f)),
+                    border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable { onSelectSuggestion(suggestion) }

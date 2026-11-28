@@ -219,6 +219,8 @@ class ProviderRegistryStore(
 
         fun deriveProviderName(baseUrl: String): String {
             return when {
+                baseUrl.contains("freellmapi", ignoreCase = true) ||
+                    baseUrl.contains(":3001", ignoreCase = true) -> "FreeLLMAPI"
                 baseUrl.contains("fasfas.ai/rp", ignoreCase = true) -> "Fasfas RP"
                 baseUrl.contains("fasfas.ai", ignoreCase = true) -> "Fasfas AI"
                 baseUrl.contains("openrouter.ai", ignoreCase = true) -> "OpenRouter"
@@ -233,6 +235,34 @@ class ProviderRegistryStore(
         }
 
         val builtInPresets = listOf(
+            ProviderPreset(
+                id = "freellmapi",
+                name = "FreeLLMAPI",
+                baseUrl = "http://localhost:3001/v1",
+                defaultModelId = "auto:smart",
+                suggestedModels = listOf(
+                    "auto:smart",
+                    "auto",
+                    "auto:fast",
+                    "auto:reliable",
+                    "auto:balanced",
+                    "gemini-2.5-flash",
+                    "llama-3.3-70b-versatile"
+                )
+            ),
+            ProviderPreset(
+                id = "freellmapi_emu",
+                name = "FreeLLMAPI (Host)",
+                baseUrl = "http://10.0.2.2:3001/v1",
+                defaultModelId = "auto:smart",
+                suggestedModels = listOf(
+                    "auto:smart",
+                    "auto",
+                    "auto:fast",
+                    "auto:reliable",
+                    "auto:balanced"
+                )
+            ),
             ProviderPreset(
                 id = "fasfas",
                 name = "Fasfas AI",

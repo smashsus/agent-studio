@@ -911,7 +911,7 @@ fun ProviderEditorDialog(
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
-                    label = { Text("Provider Name (e.g. Fasfas AI)") },
+                    label = { Text("Provider Name (e.g. FreeLLMAPI or Fasfas AI)") },
                     singleLine = true,
                     shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
@@ -919,18 +919,40 @@ fun ProviderEditorDialog(
                 OutlinedTextField(
                     value = baseUrlInput,
                     onValueChange = { baseUrlInput = it },
-                    label = { Text("HTTPS Base URL (e.g. https://api.fasfas.ai/v1)") },
+                    label = { Text("Base URL (HTTPS or http://localhost:3001/v1)") },
                     singleLine = true,
                     shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
+                val isFreeLlmApi = baseUrlInput.contains("freellmapi", ignoreCase = true) ||
+                    baseUrlInput.contains(":3001", ignoreCase = true) ||
+                    nameInput.contains("freellmapi", ignoreCase = true)
+                val isLocalHost = com.example.model.OpenAiCompatibleModelProvider.isLocalEndpointUrl(baseUrlInput)
+                if (isFreeLlmApi) {
+                    Surface(
+                        color = tokens.primaryAccent.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
+                        border = BorderStroke(SwissGeometry.borderWidth, tokens.primaryAccent.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "FreeLLMAPI Smart Router: use model 'auto:smart', 'auto:fast', 'auto:reliable', or 'auto:balanced'. On Android Emulator use http://10.0.2.2:3001/v1 (or your HTTPS tunnel URL). Responses track X-Routed-Via.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.primaryAccent,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = apiKeyInput,
                     onValueChange = { apiKeyInput = it },
                     label = {
                         Text(
-                            if (hasExistingKey && initial != null) "API Key saved (leave blank to keep)"
-                            else "API Key (Bearer token)"
+                            when {
+                                hasExistingKey && initial != null -> "API Key saved (leave blank to keep)"
+                                isLocalHost -> "API Key (unified freellmapi key or blank if local open)"
+                                else -> "API Key (Bearer token)"
+                            }
                         )
                     },
                     leadingIcon = {
@@ -944,7 +966,7 @@ fun ProviderEditorDialog(
                 OutlinedTextField(
                     value = modelIdInput,
                     onValueChange = { modelIdInput = it },
-                    label = { Text("Default Model ID (e.g. glm-5.3-flash)") },
+                    label = { Text("Default Model ID (e.g. auto:smart or glm-5.3-flash)") },
                     singleLine = true,
                     shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
@@ -1016,9 +1038,10 @@ fun ProviderEditorDialog(
             }
         },
         confirmButton = {
+            val isLocalHost = com.example.model.OpenAiCompatibleModelProvider.isLocalEndpointUrl(baseUrlInput)
             val canSave = baseUrlInput.isNotBlank() &&
                 (modelIdInput.isNotBlank() || modelList.isNotEmpty()) &&
-                (apiKeyInput.isNotBlank() || (initial != null && hasExistingKey))
+                (apiKeyInput.isNotBlank() || isLocalHost || (initial != null && hasExistingKey))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (initial != null) {
                     SwissOutlinedButton(

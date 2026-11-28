@@ -348,11 +348,30 @@ fun AuthScreen(
                             hasLocalEdits = true
                             baseUrlInput = it
                         },
-                        label = { Text("HTTPS Base URL (e.g. https://api.fasfas.ai/v1)") },
+                        label = { Text("Base URL (HTTPS or http://localhost:3001/v1)") },
                         singleLine = true,
                         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    val isFreeLlmApiQuick = baseUrlInput.contains("freellmapi", ignoreCase = true) ||
+                        baseUrlInput.contains(":3001", ignoreCase = true)
+                    val isLocalQuick = com.example.model.OpenAiCompatibleModelProvider.isLocalEndpointUrl(baseUrlInput)
+                    if (isFreeLlmApiQuick) {
+                        Surface(
+                            color = tokens.primaryAccent.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(SwissGeometry.radiusSmall),
+                            border = BorderStroke(SwissGeometry.borderWidth, tokens.primaryAccent.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "FreeLLMAPI Smart Router: use 'auto:smart', 'auto:fast', 'auto:reliable', or 'auto:balanced'. Emulator host uses http://10.0.2.2:3001/v1 (or HTTPS reverse proxy). Routed provider shows via X-Routed-Via.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tokens.primaryAccent,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
 
                     OutlinedTextField(
                         value = modelIdInput,
@@ -360,7 +379,7 @@ fun AuthScreen(
                             hasLocalEdits = true
                             modelIdInput = it
                         },
-                        label = { Text("Model ID (e.g. glm-5.3-flash)") },
+                        label = { Text("Model ID (e.g. auto:smart or glm-5.3-flash)") },
                         singleLine = true,
                         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
@@ -371,8 +390,11 @@ fun AuthScreen(
                         onValueChange = { apiKeyInput = it },
                         label = {
                             Text(
-                                if (viewModel.hasApiFallback()) "API Key saved in Keystore (leave blank to keep, or enter new)"
-                                else "API Key (Bearer token, encrypted locally)"
+                                when {
+                                    viewModel.hasApiFallback() -> "API Key saved in Keystore (leave blank to keep, or enter new)"
+                                    isLocalQuick -> "API Key (unified freellmapi key or blank if local open)"
+                                    else -> "API Key (Bearer token, encrypted locally)"
+                                }
                             )
                         },
                         leadingIcon = {
@@ -394,7 +416,7 @@ fun AuthScreen(
                     } else {
                         "Save & Connect Endpoint"
                     }
-                    val quickEnabled = (apiKeyInput.isNotBlank() || hasStoredKey) &&
+                    val quickEnabled = (apiKeyInput.isNotBlank() || hasStoredKey || isLocalQuick) &&
                         baseUrlInput.isNotBlank() &&
                         modelIdInput.isNotBlank()
 

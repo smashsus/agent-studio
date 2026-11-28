@@ -232,4 +232,151 @@ class ExampleUnitTest {
         assertEquals(com.example.ui.theme.ThemeMode.SKY, com.example.ui.theme.ThemeMode.fromStored("SKY"))
         assertEquals(com.example.ui.theme.ThemeMode.LAVENDER, com.example.ui.theme.ThemeMode.fromStored("LAVENDER"))
     }
+
+    @Test
+    fun freeLlmApi_normalizesLocalGatewayUrlsAndBlocksPublicHttp() {
+        assertEquals(
+            "http://localhost:3001/v1",
+            com.example.model.OpenAiCompatibleModelProvider.normalizeBaseUrl("http://localhost:3001")
+        )
+        assertEquals(
+            "http://10.0.2.2:3001/v1",
+            com.example.model.OpenAiCompatibleModelProvider.normalizeBaseUrl("http://10.0.2.2:3001/")
+        )
+        assertTrue(com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted("http://localhost:3001/v1"))
+        assertTrue(com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted("http://10.0.2.2:3001/v1"))
+        assertTrue(com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted("http://192.168.1.40:3001/v1"))
+        assertTrue(com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted("https://freellmapi.example.com/v1"))
+        assertTrue(!com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted("http://public-api.example.com/v1"))
+
+        assertEquals(
+            "FreeLLMAPI",
+            com.example.settings.ProviderRegistryStore.deriveProviderName("http://localhost:3001/v1")
+        )
+        val preset = com.example.settings.ProviderRegistryStore.builtInPresets.firstOrNull { it.id == "freellmapi" }
+        assertTrue(preset != null && "auto:smart" in preset.suggestedModels)
+    }
+
+    @Test
+    fun freeLlmApi_extractsRoutedViaHeaderAndAttachesToResponse() {
+        val fakeOkHttpResponse = okhttp3.Response.Builder()
+            .request(okhttp3.Request.Builder().url("http://localhost:3001/v1/chat/completions").build())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .header("X-Routed-Via", "groq/llama-3.3-70b-versatile")
+            .build()
+        val routed = com.example.model.OpenAiCompatibleModelProvider.extractRoutedViaHeader(fakeOkHttpResponse)
+        assertEquals("groq/llama-3.3-70b-versatile", routed)
+
+        val body = """{"choices":[{"message":{"role":"assistant","content":"Routed OK"}}]}"""
+        val parsed = com.example.model.OpenAiCompatibleModelProvider.parseResponseBody(
+            body = body,
+            modelId = "auto:smart",
+            routedVia = routed
+        ) as com.example.model.ModelResponse.TextResponse
+        assertEquals("groq/llama-3.3-70b-versatile", parsed.routedVia)
+    }
+
+    @Test
+    fun glassThemeAndRawChatDefaults_areConfiguredProperly() {
+        val defaults = AgentSettings()
+        assertTrue(defaults.rawChatMode)
+        assertTrue(!defaults.contextMateEnabled)
+        assertTrue(!defaults.longTermMemoryEnabled)
+        assertTrue(!defaults.localContextAutoRetrieve)
+        assertEquals(com.example.ui.theme.ThemeMode.GLASS_LIGHT, defaults.themeMode)
+
+        assertEquals(
+            com.example.ui.theme.ThemeMode.GLASS_LIGHT,
+            com.example.ui.theme.ThemeMode.fromStored("GLASS_LIGHT")
+        )
+        assertEquals(
+            com.example.ui.theme.ThemeMode.GLASS_DARK,
+            com.example.ui.theme.ThemeMode.fromStored("GLASS_DARK")
+        )
+        assertTrue(!com.example.ui.theme.ThemeMode.GLASS_LIGHT.isDark)
+        assertTrue(com.example.ui.theme.ThemeMode.GLASS_DARK.isDark)
+
+        assertEquals(
+            "",
+            com.example.agent.AgentController.buildRawChatSystemPrompt("", "  ", "")
+        )
+        val combined = com.example.agent.AgentController.buildRawChatSystemPrompt(
+            localContextBlock = "### Local Context\nNote A",
+            skillsBlock = "",
+            githubContextBlock = "### Attached GitHub Context\ncode()"
+        )
+        assertTrue(combined.contains("Note A"))
+        assertTrue(combined.contains("code()"))
+    }
+
+    @Test
+    fun skillManager_parsesFrontmatterTriggersAndBody() {
+        val raw = """
+            ---
+            name: Kotlin Architect
+            description: Modular Compose and Kotlin architecture guidance.
+            triggers: [kotlin, compose, refactor]
+            ---
+            # Rules
+            - Keep composables small.
+        """.trimIndent()
+        val parsed = com.example.skills.SkillManager.parseSkillMarkdown(
+            id = "custom/kotlin-arch",
+            folderPath = "custom/kotlin-arch",
+            rawMarkdown = raw,
+            enabled = true,
+            isBuiltIn = false,
+            updatedAt = 1234L
+        )
+        assertEquals("Kotlin Architect", parsed.name)
+        assertEquals("Modular Compose and Kotlin architecture guidance.", parsed.description)
+        assertEquals(listOf("kotlin", "compose", "refactor"), parsed.triggers)
+        assertTrue(parsed.bodyInstructions.contains("Keep composables small."))
+        assertTrue(!parsed.isBuiltIn)
+    }
+
+    @Test
+    fun gitHubApiClient_parsesRepositoriesJsonCorrectly() {
+        val json = """
+            [
+              {
+                "id": 101,
+                "full_name": "octocat/agent-studio",
+                "name": "agent-studio",
+                "owner": {"login": "octocat"},
+                "description": "Android workspace",
+                "default_branch": "main",
+                "private": false,
+                "html_url": "https://github.com/octocat/agent-studio",
+                "stargazers_count": 42,
+                "open_issues_count": 3,
+                "updated_at": "2026-11-28T10:00:00Z"
+              }
+            ]
+        """.trimIndent()
+        val repos = com.example.github.GitHubApiClient.parseRepositoriesJson(json)
+        assertEquals(1, repos.size)
+        val repo = repos.first()
+        assertEquals(101L, repo.id)
+        assertEquals("octocat/agent-studio", repo.fullName)
+        assertEquals("octocat", repo.owner)
+        assertEquals("main", repo.defaultBranch)
+        assertEquals(42, repo.starsCount)
+        assertEquals(3, repo.openIssuesCount)
+    }
+
+    @Test
+    fun glassTheme_colorSchemesAndShapes_preserveTranslucencyAndContrast() {
+        assertTrue(com.example.ui.theme.GlassLightColorScheme.surface.alpha < 1f)
+        assertTrue(com.example.ui.theme.GlassDarkColorScheme.surface.alpha < 1f)
+        assertEquals(
+            com.example.ui.theme.GlassShapes.large,
+            com.example.ui.theme.SwissShapes.large
+        )
+        val cfg = com.example.ui.theme.GlassThemeConfig(blurEnabled = true, translucency = 0.72f)
+        assertEquals(0.72f, cfg.panelAlpha(elevated = false))
+        assertTrue(cfg.panelAlpha(elevated = true) < cfg.panelAlpha(elevated = false))
+    }
 }

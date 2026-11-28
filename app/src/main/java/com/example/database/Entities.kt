@@ -11,7 +11,8 @@ data class ConversationEntity(
     val title: String,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val lastModelId: String? = null
 )
 
 @Entity(
@@ -37,6 +38,7 @@ data class MessageEntity(
     val attachmentUri: String? = null,
     val attachmentName: String? = null,
     val artifactPath: String? = null,
+    val modelId: String? = null,
     val timestamp: Long = System.currentTimeMillis()
 )
 

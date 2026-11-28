@@ -1,8 +1,9 @@
 <resources>
     <string name="app_name">Agent Studio</string>
     <string name="accessibility_service_description">Optional Agent Studio UI assistant. Activated only with explicit user consent to read visible screen text or trigger assisted UI actions when requested.</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_activity">Activity</string>
-    <string name="nav_memory">Memory</string>
-    <string name="nav_files">Files</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_context">Context</string>
+    <string name="nav_skills">Skills</string>
+    <string name="nav_github">GitHub</string>
+    <string name="nav_settings">Settings</string>
 </resources>

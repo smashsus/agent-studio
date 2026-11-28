@@ -39,42 +39,28 @@ You bring your own model endpoint and define the execution boundaries; the app p
 <tr>
 <td width="50%" valign="top">
 
-### Autonomous Workflows
-Give the agent an objective instead of micromanaging prompts. It decomposes tasks, chains tool calls, tracks state, and handles execution retries within configured limits.
+### Raw Chat Default & Optional Agent Tools
+New conversations launch in **Zero Prior Context + Raw Chat** mode—direct replies with no forced planning, tool schemas, or unrelated history—while letting you opt into **Agent Tools** and multi-agent **Swarm** execution at any time.
 
 </td>
 <td width="50%" valign="top">
 
-### Bring Your Own Model
-Connect any **OpenAI-compatible HTTPS endpoint** using a Base URL, Model ID, and API Key. Includes built-in provider presets, custom gateway support, and an embedded web-session bridge.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### Native Device Tools
-Execute shell commands, read/write workspace files, analyze PDFs, run JavaScript, preview HTML apps, search the web, trigger intents, and interact via Android Accessibility.
-
-</td>
-<td width="50%" valign="top">
-
-### Three-Layer Local Memory
-Retains active conversation context, task execution plans/summaries, and user-approved long-term facts inside a local **Room** database.
+### Local Markdown Context & FTS5 Index
+Persistent `/local_context/` Markdown workspace indexed with SQLite FTS5/4. Inspect, edit, pin, remove, budget, or save retrieved excerpts back to `.md` inside the interactive **Local Context Window**.
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### Granular Execution Control
-Switch between **Autonomous**, **Balanced**, and **Strict** execution policies to control when the agent acts freely and when it pauses for explicit user approval.
+### Modular `SKILL.md` System & Native GitHub
+Discover, import/export, edit, and selectively activate local `/skills/*/SKILL.md` modules, plus browse repos, switch branches, inspect PRs/commits, attach code, and confirm GitHub commits/PRs directly inside the app.
 
 </td>
 <td width="50%" valign="top">
 
-### Focused Compose Workspace
-Built natively with Material 3 across **Home**, **Activity**, **Memory**, and **Files** tabs, complete with chat search, pinning, renaming, and session export.
+### Frosted Glass UI & 5 Core Panels
+Built natively with Jetpack Compose across **Chats**, **Context**, **Skills**, **GitHub**, and **Settings** in both **Glass Light** and **Glass Dark** themes, with classic **Workspace**, **Activity**, **Memory**, and **Files** tools preserved.
 
 </td>
 </tr>

@@ -10,7 +10,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.authentication.ProviderMode
 import com.example.ui.MainViewModel
+import com.example.ui.components.GlassAmbientBackdrop
 import com.example.ui.components.SplashScreenOverlay
 import com.example.ui.navigation.AgentStudioAppRoot
 import com.example.ui.theme.AgentStudioTheme
@@ -44,29 +44,39 @@ class MainActivity : ComponentActivity() {
             val preferredMode by viewModel.preferredMode.collectAsStateWithLifecycle()
             var showSplash by rememberSaveable { mutableStateOf(true) }
 
-            // Light-only gentle themes: always keep status/navigation bars light.
             DisposableEffect(settings.themeMode) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-                    navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-                )
+                if (settings.themeMode.isDark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    )
+                }
                 onDispose {}
             }
 
             LaunchedEffect(Unit) {
-                delay(900L)
+                delay(850L)
                 showSplash = false
             }
 
-            AgentStudioTheme(themeMode = settings.themeMode) {
-                Box(modifier = Modifier.fillMaxSize()) {
+            AgentStudioTheme(
+                themeMode = settings.themeMode,
+                glassBlurEnabled = settings.glassBlurEnabled,
+                glassTranslucency = settings.glassTranslucency
+            ) {
+                GlassAmbientBackdrop(modifier = Modifier.fillMaxSize()) {
                     AgentStudioAppRoot(viewModel = viewModel)
                     SplashScreenOverlay(
                         visible = showSplash,
                         modelLabel = if (preferredMode == ProviderMode.WEB_SESSION) {
                             "Embedded Web Session"
                         } else {
-                            settings.modelId.ifBlank { "OpenAI-Compatible Runtime" }
+                            settings.modelId.ifBlank { "Raw Chat · Ready" }
                         },
                         onDismiss = { showSplash = false }
                     )

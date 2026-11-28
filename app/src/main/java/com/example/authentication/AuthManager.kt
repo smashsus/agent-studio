@@ -164,28 +164,34 @@ class AuthManager(
         baseUrl: String
     ): Result<Pair<String, List<String>>> = withContext(Dispatchers.IO) {
         val mode = ProviderMode.COMPATIBLE_API
-        val effectiveKey = apiKey.trim().ifBlank { vault.getSecret(VAULT_API_KEY).orEmpty() }
         val cleanBase = com.example.model.OpenAiCompatibleModelProvider.normalizeBaseUrl(baseUrl)
+        val isLocal = com.example.model.OpenAiCompatibleModelProvider.isLocalEndpointUrl(cleanBase)
+        val rawKey = apiKey.trim().ifBlank { vault.getSecret(VAULT_API_KEY).orEmpty() }
+        val effectiveKey = rawKey.ifBlank {
+            if (isLocal) com.example.model.OpenAiCompatibleModelProvider.LOCAL_DEFAULT_TOKEN else ""
+        }
         if (effectiveKey.isBlank()) {
             _authState.value = AuthState.AuthenticationFailed("API key cannot be empty.", mode)
             return@withContext Result.failure(IllegalArgumentException("API key is empty"))
         }
-        if (!cleanBase.startsWith("https://")) {
+        if (!com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted(cleanBase)) {
             _authState.value = AuthState.AuthenticationFailed(
-                "Only HTTPS endpoints are permitted for credential transmission.",
+                "Use an HTTPS endpoint (or local http://localhost:3001/v1 for self-hosted FreeLLMAPI).",
                 mode
             )
-            return@withContext Result.failure(IllegalArgumentException("HTTPS required"))
+            return@withContext Result.failure(IllegalArgumentException("HTTPS or local endpoint required"))
         }
 
         _authState.value = AuthState.Authenticating(mode, "Verifying endpoint & fetching models...")
-        val request = Request.Builder()
+        val reqBuilder = Request.Builder()
             .url("$cleanBase/models")
-            .header("Authorization", "Bearer $effectiveKey")
             .header("Accept", "application/json")
             .header("User-Agent", com.example.model.OpenAiCompatibleModelProvider.USER_AGENT)
             .get()
-            .build()
+        if (effectiveKey != com.example.model.OpenAiCompatibleModelProvider.LOCAL_DEFAULT_TOKEN) {
+            reqBuilder.header("Authorization", "Bearer $effectiveKey")
+        }
+        val request = reqBuilder.build()
 
         val displayHost = extractHost(cleanBase) ?: cleanBase
         val responseResult = runCatching {
@@ -257,8 +263,10 @@ class AuthManager(
         val cleanKey = apiKey?.trim().orEmpty()
         if (cleanKey.isNotEmpty()) {
             vault.putSecret(VAULT_API_KEY, cleanKey)
+        } else if (com.example.model.OpenAiCompatibleModelProvider.isLocalEndpointUrl(cleanBase)) {
+            vault.putSecret(VAULT_API_KEY, com.example.model.OpenAiCompatibleModelProvider.LOCAL_DEFAULT_TOKEN)
         }
-        if (cleanBase.startsWith("https://")) {
+        if (com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted(cleanBase)) {
             val now = System.currentTimeMillis()
             prefs.edit()
                 .putString(KEY_API_BASE, cleanBase)
@@ -272,7 +280,7 @@ class AuthManager(
 
     fun syncApiBaseUrlIfConfigured(baseUrl: String) {
         val cleanBase = com.example.model.OpenAiCompatibleModelProvider.normalizeBaseUrl(baseUrl)
-        if (cleanBase.startsWith("https://")) {
+        if (com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted(cleanBase)) {
             prefs.edit().putString(KEY_API_BASE, cleanBase).apply()
             if (_preferredMode.value != ProviderMode.WEB_SESSION) {
                 refreshSessionState()

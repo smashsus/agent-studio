@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,10 +57,68 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.MagnifyingGlass
 import com.adamglin.phosphoricons.regular.X
+import com.example.ui.theme.GlassShapes
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
 import com.example.ui.theme.SwissOpacity
+import com.example.ui.theme.glassBlurLayer
+
+/**
+ * Minimalist ambient backdrop for the frosted Glass UI.
+ * Applies soft blur strictly to background atmospheric orbs while keeping all foreground text crisp.
+ */
+@Composable
+fun GlassAmbientBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val tokens = LocalSwissTokens.current
+    val glassConfig = LocalGlassConfig.current
+    Box(
+        modifier = modifier.background(
+            Brush.verticalGradient(
+                colors = listOf(tokens.glassBackdropTop, tokens.glassBackdropBottom)
+            )
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .glassBlurLayer(
+                    enabled = tokens.glassBlurEnabled && glassConfig.blurEnabled,
+                    radius = glassConfig.orbBlurRadius
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 64.dp, y = (-40).dp)
+                    .size(260.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(tokens.glassOrbPrimary, Color.Transparent)
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (-72).dp, y = 48.dp)
+                    .size(280.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(tokens.glassOrbSecondary, Color.Transparent)
+                        )
+                    )
+            )
+        }
+        content()
+    }
+}
 
 @Composable
 fun SwissDivider(modifier: Modifier = Modifier) {
@@ -76,7 +138,12 @@ fun SwissTopBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val tokens = LocalSwissTokens.current
-    Column(modifier = Modifier.fillMaxWidth().background(tokens.background)) {
+    val openDrawer = LocalGlassDrawerOpener.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(tokens.glassSurface(useSurface2 = false))
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,8 +158,9 @@ fun SwissTopBar(
             ) {
                 if (onBack != null) {
                     Surface(
-                        color = tokens.surface2,
+                        color = tokens.glassSurface(useSurface2 = true),
                         shape = CircleShape,
+                        border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
                         modifier = Modifier
                             .size(40.dp)
                             .defaultMinSize(minWidth = SwissGeometry.minTouchTarget, minHeight = SwissGeometry.minTouchTarget)
@@ -108,6 +176,9 @@ fun SwissTopBar(
                             )
                         }
                     }
+                    Spacer(Modifier.width(10.dp))
+                } else if (openDrawer != null) {
+                    GlassDrawerToggleButton(onClick = openDrawer)
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -163,8 +234,9 @@ fun SwissSectionHeader(
         )
         if (!trailingText.isNullOrBlank()) {
             Surface(
-                color = tokens.surface2,
-                shape = RoundedCornerShape(8.dp)
+                color = tokens.glassSurface(useSurface2 = true),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(0.6.dp, tokens.glassBorder())
             ) {
                 Text(
                     text = trailingText,
@@ -186,13 +258,14 @@ fun SwissSurfaceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val tokens = LocalSwissTokens.current
+    val glassConfig = LocalGlassConfig.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = if (useSurface2) tokens.surface2 else tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusCard),
+        color = tokens.glassSurface(useSurface2 = useSurface2),
+        shape = GlassShapes.large,
         border = BorderStroke(
-            width = SwissGeometry.borderWidth,
-            color = borderColor ?: tokens.border.copy(alpha = if (tokens.isDark) 0.55f else 0.75f)
+            width = glassConfig.borderWidth,
+            brush = glassConfig.highlightBorderBrush(tokens = tokens, customBorderColor = borderColor)
         ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
@@ -220,9 +293,9 @@ fun SwissStatusIndicator(
         )
     Surface(
         modifier = baseModifier.defaultMinSize(minHeight = 32.dp),
-        color = color.copy(alpha = 0.11f),
+        color = color.copy(alpha = 0.12f),
         shape = CircleShape,
-        border = BorderStroke(0.75.dp, color.copy(alpha = 0.28f))
+        border = BorderStroke(0.75.dp, color.copy(alpha = 0.30f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -255,8 +328,9 @@ fun SwissBadge(
 ) {
     Surface(
         modifier = modifier,
-        color = textColor.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(8.dp)
+        color = textColor.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(0.5.dp, textColor.copy(alpha = 0.25f))
     ) {
         Text(
             text = text,
@@ -279,7 +353,7 @@ fun SwissSearchField(
 ) {
     val tokens = LocalSwissTokens.current
     val borderColor by animateColorAsState(
-        targetValue = if (query.isNotEmpty()) tokens.primaryAccent.copy(alpha = 0.55f) else tokens.border.copy(alpha = 0.55f),
+        targetValue = if (query.isNotEmpty()) tokens.primaryAccent.copy(alpha = 0.65f) else tokens.glassBorder(),
         animationSpec = tween(SwissMotion.fadeDurationMs),
         label = "search_border"
     )
@@ -287,7 +361,7 @@ fun SwissSearchField(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp),
-        color = tokens.surface2,
+        color = tokens.glassSurface(useSurface2 = true),
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
         border = BorderStroke(SwissGeometry.borderWidth, borderColor)
     ) {
@@ -361,7 +435,7 @@ fun SwissSettingRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
-            color = tokens.surface2,
+            color = tokens.primaryAccent.copy(alpha = 0.12f),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.size(36.dp)
         ) {
@@ -425,7 +499,7 @@ fun SwissPrimaryButton(
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = tokens.primaryAccent,
-            contentColor = if (tokens.isDark) tokens.background else Color.White,
+            contentColor = if (tokens.isDark) Color(0xFF0A1324) else Color.White,
             disabledContainerColor = tokens.surface3,
             disabledContentColor = tokens.mutedText
         ),
@@ -458,10 +532,10 @@ fun SwissOutlinedButton(
         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
         border = BorderStroke(
             width = SwissGeometry.borderWidth,
-            color = tint?.copy(alpha = 0.45f) ?: tokens.border.copy(alpha = 0.75f)
+            color = tint?.copy(alpha = 0.45f) ?: tokens.glassBorder()
         ),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = tokens.surface2.copy(alpha = 0.65f),
+            containerColor = tokens.glassSurface(useSurface2 = true),
             contentColor = contentColor
         ),
         modifier = modifier.defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
@@ -488,7 +562,7 @@ fun SwissEmptyState(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                color = tokens.primaryAccent.copy(alpha = 0.12f),
+                color = tokens.primaryAccent.copy(alpha = 0.14f),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.size(44.dp)
             ) {

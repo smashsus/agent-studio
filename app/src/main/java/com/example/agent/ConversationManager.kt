@@ -57,8 +57,20 @@ class ConversationManager(private val db: AppDatabase) {
         messageDao.getMessagesOnce(conversationId)
 
     suspend fun appendMessage(message: MessageEntity): Long {
-        conversationDao.touch(message.conversationId)
+        val model = message.modelId?.trim()?.takeIf { it.isNotBlank() }
+        if (model != null) {
+            conversationDao.updateLastModel(message.conversationId, model, message.timestamp)
+        } else {
+            conversationDao.touch(message.conversationId)
+        }
         return messageDao.insert(message)
+    }
+
+    suspend fun recordModelUsed(conversationId: Long, modelId: String) {
+        val clean = modelId.trim()
+        if (clean.isNotEmpty()) {
+            conversationDao.updateLastModel(conversationId, clean)
+        }
     }
 
     suspend fun deleteConversation(id: Long) {

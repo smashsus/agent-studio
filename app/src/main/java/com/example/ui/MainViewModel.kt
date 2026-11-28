@@ -15,6 +15,10 @@ import com.example.agent.SwarmConfig
 import com.example.app.AgentStudioApp
 import com.example.authentication.AuthState
 import com.example.authentication.ProviderMode
+import com.example.context.ContextCategory
+import com.example.context.ContextFileEntry
+import com.example.context.ContextSection
+import com.example.context.ContextStageState
 import com.example.database.ConversationEntity
 import com.example.database.ConversationSummary
 import com.example.database.ExecutionLogEntity
@@ -25,12 +29,26 @@ import com.example.database.TaskPlanEntity
 import com.example.execution.AgentPhase
 import com.example.execution.BackgroundAgentWorker
 import com.example.execution.ExecutionUiState
+import com.example.github.GitHubAuthState
+import com.example.github.GitHubBranch
+import com.example.github.GitHubCodeSearchHit
+import com.example.github.GitHubCommit
+import com.example.github.GitHubContentEntry
+import com.example.github.GitHubContextAttachment
+import com.example.github.GitHubFileContent
+import com.example.github.GitHubIssue
+import com.example.github.GitHubPullRequest
+import com.example.github.GitHubRepo
+import com.example.github.PendingGitHubWriteAction
+import com.example.memory.ContextMateBundle
 import com.example.memory.MemoryLayer
 import com.example.model.OpenAiCompatibleModelProvider
 import com.example.settings.AgentSettings
 import com.example.settings.AutonomyLevel
 import com.example.settings.SavedProviderProfile
 import com.example.settings.TokenUsageSnapshot
+import com.example.skills.ActivatedSkillInfo
+import com.example.skills.SkillDefinition
 import com.example.tools.ToolDefinition
 import com.example.tools.ToolResult
 import com.example.tools.WorkspaceFileInfo
@@ -152,11 +170,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val tokenUsage: StateFlow<TokenUsageSnapshot> = container.tokenUsageStore.snapshot
     val swarmConfig: StateFlow<SwarmConfig> = container.swarmConfigStore.config
 
+    private val _contextMateBundle = MutableStateFlow<ContextMateBundle?>(null)
+    val contextMateBundle: StateFlow<ContextMateBundle?> = _contextMateBundle.asStateFlow()
+
+    // --- Local Context System ---
+    val contextFiles: StateFlow<List<ContextFileEntry>> = container.localContextStagingManager.files
+    val contextStageState: StateFlow<ContextStageState> = container.localContextStagingManager.stageState
+    val pinnedContextPaths: StateFlow<Set<String>> = container.localContextStagingManager.pinnedPaths
+
+    // --- Modular Skills System ---
+    val skills: StateFlow<List<SkillDefinition>> = container.skillManager.skills
+    val manuallyArmedSkillIds: StateFlow<Set<String>> = container.skillManager.manuallyArmedSkillIds
+    val lastActivatedSkills: StateFlow<List<ActivatedSkillInfo>> = container.skillManager.lastActivatedSkills
+
+    // --- Native GitHub Integration ---
+    val gitHubAuthState: StateFlow<GitHubAuthState> = container.gitHubAuthManager.authState
+    private val _gitHubRepos = MutableStateFlow<List<GitHubRepo>>(emptyList())
+    val gitHubRepos: StateFlow<List<GitHubRepo>> = _gitHubRepos.asStateFlow()
+    private val _gitHubSelectedRepo = MutableStateFlow<GitHubRepo?>(null)
+    val gitHubSelectedRepo: StateFlow<GitHubRepo?> = _gitHubSelectedRepo.asStateFlow()
+    private val _gitHubBranches = MutableStateFlow<List<GitHubBranch>>(emptyList())
+    val gitHubBranches: StateFlow<List<GitHubBranch>> = _gitHubBranches.asStateFlow()
+    private val _gitHubSelectedBranch = MutableStateFlow("main")
+    val gitHubSelectedBranch: StateFlow<String> = _gitHubSelectedBranch.asStateFlow()
+    private val _gitHubEntries = MutableStateFlow<List<GitHubContentEntry>>(emptyList())
+    val gitHubEntries: StateFlow<List<GitHubContentEntry>> = _gitHubEntries.asStateFlow()
+    private val _gitHubCurrentPath = MutableStateFlow("")
+    val gitHubCurrentPath: StateFlow<String> = _gitHubCurrentPath.asStateFlow()
+    private val _gitHubFileContent = MutableStateFlow<GitHubFileContent?>(null)
+    val gitHubFileContent: StateFlow<GitHubFileContent?> = _gitHubFileContent.asStateFlow()
+    private val _gitHubReadme = MutableStateFlow<GitHubFileContent?>(null)
+    val gitHubReadme: StateFlow<GitHubFileContent?> = _gitHubReadme.asStateFlow()
+    private val _gitHubCommits = MutableStateFlow<List<GitHubCommit>>(emptyList())
+    val gitHubCommits: StateFlow<List<GitHubCommit>> = _gitHubCommits.asStateFlow()
+    private val _gitHubIssues = MutableStateFlow<List<GitHubIssue>>(emptyList())
+    val gitHubIssues: StateFlow<List<GitHubIssue>> = _gitHubIssues.asStateFlow()
+    private val _gitHubPullRequests = MutableStateFlow<List<GitHubPullRequest>>(emptyList())
+    val gitHubPullRequests: StateFlow<List<GitHubPullRequest>> = _gitHubPullRequests.asStateFlow()
+    private val _gitHubCodeSearchHits = MutableStateFlow<List<GitHubCodeSearchHit>>(emptyList())
+    val gitHubCodeSearchHits: StateFlow<List<GitHubCodeSearchHit>> = _gitHubCodeSearchHits.asStateFlow()
+    private val _gitHubIsLoading = MutableStateFlow(false)
+    val gitHubIsLoading: StateFlow<Boolean> = _gitHubIsLoading.asStateFlow()
+    private val _gitHubContextAttachment = MutableStateFlow<GitHubContextAttachment?>(null)
+    val gitHubContextAttachment: StateFlow<GitHubContextAttachment?> = _gitHubContextAttachment.asStateFlow()
+    private val _pendingGitHubWrite = MutableStateFlow<PendingGitHubWriteAction?>(null)
+    val pendingGitHubWrite: StateFlow<PendingGitHubWriteAction?> = _pendingGitHubWrite.asStateFlow()
+
     val toolDefinitions: List<ToolDefinition> = container.toolRegistry.allDefinitions()
 
     init {
         viewModelScope.launch {
             val s = container.settingsStore.settings.first()
+            container.localContextStagingManager.configureLimits(
+                autoRetrieve = s.localContextAutoRetrieve,
+                maxDocuments = s.localContextMaxDocs,
+                maxTokenBudget = s.localContextTokenBudget
+            )
             container.providerRegistryStore.ensureMigratedFromLegacy(
                 legacyBaseUrl = container.authManager.getSavedApiBaseUrl().ifBlank { s.customBaseUrl },
                 legacyModelId = s.modelId,
@@ -169,12 +238,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _activeConversationId.value = existing.first().id
             }
             refreshWorkspaceFiles()
+            refreshContextMate()
+            if (container.gitHubAuthManager.authState.value is GitHubAuthState.Authenticated) {
+                loadGitHubRepos()
+            }
         }
         viewModelScope.launch {
             executionState.collect { st ->
                 if (st.phase == AgentPhase.COMPLETED || st.phase == AgentPhase.EXECUTING_TOOL) {
                     refreshWorkspaceFiles()
+                    refreshContextMate()
                 }
+            }
+        }
+        viewModelScope.launch {
+            _activeConversationId.collect {
+                refreshContextMate()
+            }
+        }
+        viewModelScope.launch {
+            settings.collect { s ->
+                container.localContextStagingManager.configureLimits(
+                    autoRetrieve = s.localContextAutoRetrieve,
+                    maxDocuments = s.localContextMaxDocs,
+                    maxTokenBudget = s.localContextTokenBudget
+                )
+                refreshContextMate()
+            }
+        }
+    }
+
+    fun refreshContextMate() {
+        viewModelScope.launch {
+            val convId = _activeConversationId.value ?: -1L
+            val s = settings.value
+            val activeAgent = container.agentProfileStore.getActiveAgent()
+            val activeProv = savedProviders.value.firstOrNull { it.id == activeAgent.preferredProviderId }
+                ?: savedProviders.value.firstOrNull { it.id == activeProviderId.value }
+            val effectiveModel = activeAgent.preferredModelId.ifBlank {
+                activeProv?.selectedModelId.orEmpty().ifBlank { s.modelId }
+            }
+            if (!s.contextMateEnabled || effectiveModel.isBlank()) {
+                _contextMateBundle.value = ContextMateBundle(
+                    modelId = effectiveModel,
+                    requestedChatLimit = s.contextMateChatCount,
+                    matchedChats = emptyList(),
+                    formattedContextBlock = ""
+                )
+            } else {
+                _contextMateBundle.value = container.contextMateManager.buildContextForModel(
+                    currentConversationId = convId,
+                    modelId = effectiveModel,
+                    minChatCount = s.contextMateChatCount
+                )
             }
         }
     }
@@ -260,11 +376,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ?: container.conversationManager.createConversation().also { _activeConversationId.value = it }
             val attachment = _pendingAttachment.value
             _pendingAttachment.value = null
+            val s = settings.value
+
+            if (s.localContextAutoRetrieve && prompt.isNotBlank()) {
+                container.localContextStagingManager.prepareContextForPrompt(
+                    promptQuery = prompt,
+                    autoRetrieveEnabled = true,
+                    maxDocuments = s.localContextMaxDocs,
+                    maxTokenBudget = s.localContextTokenBudget
+                )
+            }
+
+            val githubBlock = _gitHubContextAttachment.value?.let { gh ->
+                "### Attached GitHub Context (${gh.repoFullName} @ ${gh.branch} : ${gh.path})\n```\n${gh.contentSnippet}\n```"
+            }.orEmpty()
+
             container.agentController.startMission(
                 conversationId = convId,
                 userPrompt = prompt,
                 attachmentUri = attachment?.uri,
-                attachmentName = attachment?.name
+                attachmentName = attachment?.name,
+                githubContextBlock = githubBlock
             )
         }
     }
@@ -402,8 +534,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val cleanBase = OpenAiCompatibleModelProvider.normalizeBaseUrl(baseUrl)
             val cleanModel = selectedModelId.trim().ifEmpty { settings.value.modelId.trim() }
-            if (!cleanBase.startsWith("https://")) {
-                _snackbarMessage.value = "Only HTTPS Base URLs are permitted."
+            if (!OpenAiCompatibleModelProvider.isEndpointUrlPermitted(cleanBase)) {
+                _snackbarMessage.value = "Use an HTTPS URL (or local http://localhost:3001/v1 for FreeLLMAPI)."
                 return@launch
             }
             if (cleanModel.isEmpty() && customModelIds.isEmpty()) {
@@ -411,9 +543,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
+            val isLocal = OpenAiCompatibleModelProvider.isLocalEndpointUrl(cleanBase)
             val existingKey = existingId?.let { container.providerRegistryStore.getProviderKey(it) }
                 ?: container.authManager.getApiKeyForModelTransport()
-            val effectiveKey = apiKey.trim().ifBlank { existingKey.orEmpty() }
+            val effectiveKey = apiKey.trim()
+                .ifBlank { existingKey.orEmpty() }
+                .ifBlank { if (isLocal) OpenAiCompatibleModelProvider.LOCAL_DEFAULT_TOKEN else "" }
 
             if (effectiveKey.isBlank()) {
                 _snackbarMessage.value = "API key cannot be empty."
@@ -506,11 +641,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (_isFetchingModels.value) return@launch
             val profile = providerId?.let { id -> savedProviders.value.firstOrNull { it.id == id } }
             val baseUrl = profile?.baseUrl ?: settings.value.customBaseUrl.ifBlank { getSavedApiBaseUrl() }
+            val isLocal = OpenAiCompatibleModelProvider.isLocalEndpointUrl(baseUrl)
             val apiKey = profile?.id?.let { container.providerRegistryStore.getProviderKey(it) }
                 ?: container.authManager.getApiKeyForModelTransport().orEmpty()
 
-            if (baseUrl.isBlank() || apiKey.isBlank()) {
-                _snackbarMessage.value = "Configure an HTTPS Base URL and API Key first."
+            if (baseUrl.isBlank() || (apiKey.isBlank() && !isLocal)) {
+                _snackbarMessage.value = "Configure a Base URL and API Key first."
                 return@launch
             }
             _isFetchingModels.value = true
@@ -925,12 +1061,421 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { container.settingsStore.setMemoryPreferences(longTerm, autoSummarize) }
     }
 
+    fun setContextMatePreferences(enabled: Boolean, chatCount: Int) {
+        viewModelScope.launch {
+            container.settingsStore.setContextMatePreferences(enabled, chatCount)
+            refreshContextMate()
+        }
+    }
+
     fun setAccessibilityConsent(consented: Boolean) {
         viewModelScope.launch { container.settingsStore.setAccessibilityConsent(consented) }
     }
 
     fun setToolEnabled(toolName: String, enabled: Boolean) {
         viewModelScope.launch { container.settingsStore.setToolEnabled(toolName, enabled) }
+    }
+
+    fun setRawChatMode(enabled: Boolean) {
+        viewModelScope.launch {
+            container.settingsStore.setRawChatMode(enabled)
+            _snackbarMessage.value = if (enabled) {
+                "Raw Chat Mode active (zero prior context & direct replies)."
+            } else {
+                "Agent Tools Mode active (planning, tools & Swarm enabled)."
+            }
+        }
+    }
+
+    fun setLocalContextPreferences(autoRetrieve: Boolean, tokenBudget: Int, maxDocs: Int) {
+        viewModelScope.launch {
+            container.settingsStore.setLocalContextPreferences(autoRetrieve, tokenBudget, maxDocs)
+            container.localContextStagingManager.configureLimits(autoRetrieve, maxDocs, tokenBudget)
+        }
+    }
+
+    fun setSkillsAutoMatch(enabled: Boolean) {
+        viewModelScope.launch { container.settingsStore.setSkillsAutoMatch(enabled) }
+    }
+
+    fun setGlassAppearance(blurEnabled: Boolean, translucency: Float) {
+        viewModelScope.launch { container.settingsStore.setGlassAppearance(blurEnabled, translucency) }
+    }
+
+    // --- Local Context System Actions ---
+    fun refreshLocalContext() {
+        viewModelScope.launch { container.localContextStagingManager.refreshFilesAndIndex() }
+    }
+
+    fun prepareLocalContextForDraft(query: String) {
+        viewModelScope.launch {
+            val s = settings.value
+            container.localContextStagingManager.prepareContextForPrompt(
+                promptQuery = query,
+                autoRetrieveEnabled = true,
+                maxDocuments = s.localContextMaxDocs,
+                maxTokenBudget = s.localContextTokenBudget
+            )
+        }
+    }
+
+    fun editStagedExcerpt(excerptId: String, newContent: String) {
+        container.localContextStagingManager.editExcerptContent(excerptId, newContent)
+    }
+
+    fun saveStagedExcerptToDisk(excerptId: String) {
+        viewModelScope.launch {
+            val ok = container.localContextStagingManager.saveExcerptBackToMarkdown(excerptId)
+            _snackbarMessage.value = if (ok) "Saved edits back to Markdown file." else "Could not update Markdown file."
+        }
+    }
+
+    fun removeStagedExcerpt(excerptId: String) {
+        container.localContextStagingManager.removeExcerpt(excerptId)
+    }
+
+    fun toggleIncludeStagedExcerpt(excerptId: String) {
+        container.localContextStagingManager.toggleIncludeExcerpt(excerptId)
+    }
+
+    fun addContextFileToStage(relativePath: String) {
+        viewModelScope.launch {
+            container.localContextStagingManager.addFileToStage(relativePath)
+            _snackbarMessage.value = "Staged $relativePath in Local Context Window."
+        }
+    }
+
+    fun addContextSectionToStage(section: ContextSection) {
+        container.localContextStagingManager.addSectionToStage(section)
+    }
+
+    fun searchContextSections(query: String) {
+        viewModelScope.launch {
+            container.localContextStagingManager.searchAvailableSections(query)
+        }
+    }
+
+    fun togglePinContextFile(relativePath: String) {
+        viewModelScope.launch {
+            container.localContextStagingManager.togglePinFile(relativePath)
+        }
+    }
+
+    suspend fun readContextMarkdown(relativePath: String): String {
+        return container.localContextStorage.readFile(relativePath)
+    }
+
+    fun saveContextMarkdown(relativePath: String, content: String) {
+        viewModelScope.launch {
+            container.localContextStorage.saveFile(relativePath, content)
+            container.localContextStagingManager.refreshFilesAndIndex()
+            _snackbarMessage.value = "Saved $relativePath"
+        }
+    }
+
+    fun createContextMarkdown(category: ContextCategory, fileName: String, content: String) {
+        viewModelScope.launch {
+            val entry = container.localContextStorage.createMarkdownFile(category, fileName, content)
+            container.localContextStagingManager.refreshFilesAndIndex()
+            _snackbarMessage.value = "Created ${entry.relativePath}"
+        }
+    }
+
+    fun deleteContextMarkdown(relativePath: String) {
+        viewModelScope.launch {
+            val ok = container.localContextStorage.deleteFile(relativePath)
+            container.localContextStagingManager.refreshFilesAndIndex()
+            _snackbarMessage.value = if (ok) "Deleted $relativePath" else "Cannot delete INDEX.md"
+        }
+    }
+
+    fun clearStagedContext() {
+        container.localContextStagingManager.clearStagedExcerpts()
+    }
+
+    // --- Modular Skills Actions ---
+    fun refreshSkills() {
+        viewModelScope.launch { container.skillManager.refreshIndex() }
+    }
+
+    fun toggleSkillEnabled(skillId: String, enabled: Boolean) {
+        viewModelScope.launch { container.skillManager.setSkillEnabled(skillId, enabled) }
+    }
+
+    fun toggleManuallyArmedSkill(skillId: String) {
+        container.skillManager.toggleManuallyArmedSkill(skillId)
+    }
+
+    fun saveSkillMarkdown(skillIdOrFolder: String, markdown: String) {
+        viewModelScope.launch {
+            val saved = container.skillManager.saveSkillMarkdown(skillIdOrFolder, markdown)
+            _snackbarMessage.value = "Saved skill ${saved.name}"
+        }
+    }
+
+    fun createCustomSkill(
+        slug: String,
+        name: String,
+        description: String,
+        triggersCsv: String,
+        instructions: String
+    ) {
+        viewModelScope.launch {
+            val created = container.skillManager.createCustomSkill(slug, name, description, triggersCsv, instructions)
+            _snackbarMessage.value = "Created custom skill ${created.name}"
+        }
+    }
+
+    fun deleteCustomSkill(skillId: String) {
+        viewModelScope.launch {
+            val ok = container.skillManager.deleteCustomSkill(skillId)
+            if (ok) _snackbarMessage.value = "Deleted custom skill."
+        }
+    }
+
+    fun importSkillUri(uri: Uri) {
+        viewModelScope.launch {
+            container.skillManager.importSkillFromUri(uri)
+                .onSuccess { _snackbarMessage.value = "Imported skill ${it.name}" }
+                .onFailure { _snackbarMessage.value = "Import failed: ${it.message}" }
+        }
+    }
+
+    fun exportSkillUri(skillId: String, destUri: Uri) {
+        viewModelScope.launch {
+            container.skillManager.exportSkillToUri(skillId, destUri)
+                .onSuccess { _snackbarMessage.value = "Exported SKILL.md" }
+                .onFailure { _snackbarMessage.value = "Export failed: ${it.message}" }
+        }
+    }
+
+    // --- Native GitHub Integration Actions ---
+    fun signInGitHubPat(token: String) {
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            val res = container.gitHubAuthManager.signInWithToken(token)
+            _gitHubIsLoading.value = false
+            res.onSuccess { auth ->
+                _snackbarMessage.value = "Connected GitHub as @${auth.login}"
+                loadGitHubRepos()
+            }.onFailure { err ->
+                _snackbarMessage.value = err.message ?: "GitHub sign-in failed."
+            }
+        }
+    }
+
+    fun startGitHubDeviceFlow(clientId: String, requestWriteScope: Boolean) {
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            val res = container.gitHubAuthManager.startOAuthDeviceFlow(clientId, requestWriteScope)
+            _gitHubIsLoading.value = false
+            res.onFailure { err ->
+                _snackbarMessage.value = err.message ?: "Could not start Device Flow."
+            }
+        }
+    }
+
+    fun pollGitHubDeviceFlow() {
+        val pending = gitHubAuthState.value as? GitHubAuthState.DeviceFlowPending ?: return
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            val res = container.gitHubAuthManager.pollOAuthDeviceToken(pending)
+            _gitHubIsLoading.value = false
+            res.onSuccess { auth ->
+                _snackbarMessage.value = "Connected GitHub as @${auth.login}"
+                loadGitHubRepos()
+            }.onFailure { err ->
+                _snackbarMessage.value = err.message ?: "Waiting for authorization in browser..."
+            }
+        }
+    }
+
+    fun signOutGitHub() {
+        container.gitHubAuthManager.signOut()
+        _gitHubRepos.value = emptyList()
+        _gitHubSelectedRepo.value = null
+        _gitHubBranches.value = emptyList()
+        _gitHubEntries.value = emptyList()
+        _gitHubFileContent.value = null
+        _gitHubReadme.value = null
+        _gitHubCommits.value = emptyList()
+        _gitHubIssues.value = emptyList()
+        _gitHubPullRequests.value = emptyList()
+        _gitHubCodeSearchHits.value = emptyList()
+        _gitHubContextAttachment.value = null
+        _snackbarMessage.value = "Disconnected GitHub account."
+    }
+
+    fun loadGitHubRepos() {
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            container.gitHubApiClient.listUserRepositories()
+                .onSuccess { _gitHubRepos.value = it }
+                .onFailure { _snackbarMessage.value = it.message ?: "Failed to load repositories." }
+            _gitHubIsLoading.value = false
+        }
+    }
+
+    fun searchGitHubRepos(query: String) {
+        if (query.isBlank()) {
+            loadGitHubRepos()
+            return
+        }
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            container.gitHubApiClient.searchRepositories(query)
+                .onSuccess { _gitHubRepos.value = it }
+                .onFailure { _snackbarMessage.value = it.message ?: "Repository search failed." }
+            _gitHubIsLoading.value = false
+        }
+    }
+
+    fun clearSelectedGitHubRepo() {
+        _gitHubSelectedRepo.value = null
+        _gitHubFileContent.value = null
+        _gitHubCodeSearchHits.value = emptyList()
+    }
+
+    fun selectGitHubRepo(repo: GitHubRepo) {
+        _gitHubSelectedRepo.value = repo
+        _gitHubSelectedBranch.value = repo.defaultBranch
+        _gitHubCurrentPath.value = ""
+        _gitHubFileContent.value = null
+        _gitHubCodeSearchHits.value = emptyList()
+        refreshGitHubRepoDetails(repo.owner, repo.name, repo.defaultBranch)
+    }
+
+    fun selectGitHubBranch(branchName: String) {
+        val repo = _gitHubSelectedRepo.value ?: return
+        _gitHubSelectedBranch.value = branchName
+        _gitHubCurrentPath.value = ""
+        _gitHubFileContent.value = null
+        refreshGitHubRepoDetails(repo.owner, repo.name, branchName)
+    }
+
+    private fun refreshGitHubRepoDetails(owner: String, repoName: String, branch: String) {
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            container.gitHubApiClient.listBranches(owner, repoName)
+                .onSuccess { _gitHubBranches.value = it }
+            container.gitHubApiClient.listDirectory(owner, repoName, _gitHubCurrentPath.value, branch)
+                .onSuccess { _gitHubEntries.value = it }
+                .onFailure { _snackbarMessage.value = it.message }
+            container.gitHubApiClient.fetchReadme(owner, repoName, branch)
+                .onSuccess { _gitHubReadme.value = it }
+                .onFailure { _gitHubReadme.value = null }
+            container.gitHubApiClient.listCommits(owner, repoName, branch)
+                .onSuccess { _gitHubCommits.value = it }
+            container.gitHubApiClient.listIssues(owner, repoName)
+                .onSuccess { _gitHubIssues.value = it }
+            container.gitHubApiClient.listPullRequests(owner, repoName)
+                .onSuccess { _gitHubPullRequests.value = it }
+            _gitHubIsLoading.value = false
+        }
+    }
+
+    fun navigateGitHubPath(path: String) {
+        val repo = _gitHubSelectedRepo.value ?: return
+        _gitHubCurrentPath.value = path
+        _gitHubFileContent.value = null
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            container.gitHubApiClient.listDirectory(repo.owner, repo.name, path, _gitHubSelectedBranch.value)
+                .onSuccess { _gitHubEntries.value = it }
+                .onFailure { _snackbarMessage.value = it.message }
+            _gitHubIsLoading.value = false
+        }
+    }
+
+    fun navigateGitHubUp() {
+        val current = _gitHubCurrentPath.value.trim('/')
+        if (current.isEmpty()) return
+        val parent = current.substringBeforeLast('/', missingDelimiterValue = "")
+        navigateGitHubPath(parent)
+    }
+
+    fun openGitHubFile(path: String) {
+        val repo = _gitHubSelectedRepo.value ?: return
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            container.gitHubApiClient.readFile(repo.owner, repo.name, path, _gitHubSelectedBranch.value)
+                .onSuccess { _gitHubFileContent.value = it }
+                .onFailure { _snackbarMessage.value = it.message ?: "Could not read file." }
+            _gitHubIsLoading.value = false
+        }
+    }
+
+    fun closeGitHubFile() {
+        _gitHubFileContent.value = null
+    }
+
+    fun searchGitHubCode(query: String) {
+        val repo = _gitHubSelectedRepo.value ?: return
+        if (query.isBlank()) {
+            _gitHubCodeSearchHits.value = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            container.gitHubApiClient.searchCodeInRepo(repo.owner, repo.name, query)
+                .onSuccess { _gitHubCodeSearchHits.value = it }
+                .onFailure { _snackbarMessage.value = it.message ?: "Code search failed." }
+            _gitHubIsLoading.value = false
+        }
+    }
+
+    fun attachGitHubFileToChat(file: GitHubFileContent) {
+        val repo = _gitHubSelectedRepo.value ?: return
+        _gitHubContextAttachment.value = GitHubContextAttachment(
+            repoFullName = repo.fullName,
+            branch = file.branch,
+            path = file.path,
+            contentSnippet = file.content.take(4500)
+        )
+        _snackbarMessage.value = "Attached ${file.path} to chat context."
+    }
+
+    fun clearGitHubAttachment() {
+        _gitHubContextAttachment.value = null
+    }
+
+    fun requestGitHubWriteConfirmation(action: PendingGitHubWriteAction) {
+        _pendingGitHubWrite.value = action
+    }
+
+    fun dismissPendingGitHubWrite() {
+        _pendingGitHubWrite.value = null
+    }
+
+    fun confirmPendingGitHubWrite() {
+        val action = _pendingGitHubWrite.value ?: return
+        _pendingGitHubWrite.value = null
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            val result = when (action) {
+                is PendingGitHubWriteAction.CommitFile -> container.gitHubApiClient.commitFile(action)
+                is PendingGitHubWriteAction.CreateBranch -> container.gitHubApiClient.createBranch(action)
+                is PendingGitHubWriteAction.CreatePullRequest -> container.gitHubApiClient.createPullRequest(action)
+            }
+            _gitHubIsLoading.value = false
+            result.onSuccess { summary ->
+                _snackbarMessage.value = summary
+                _gitHubSelectedRepo.value?.let { repo ->
+                    val targetBranch = if (action is PendingGitHubWriteAction.CreateBranch) {
+                        action.newBranchName.trim().removePrefix("refs/heads/")
+                    } else {
+                        _gitHubSelectedBranch.value
+                    }
+                    _gitHubSelectedBranch.value = targetBranch
+                    refreshGitHubRepoDetails(repo.owner, repo.name, targetBranch)
+                    if (action is PendingGitHubWriteAction.CommitFile) {
+                        openGitHubFile(action.path)
+                    }
+                }
+            }.onFailure { err ->
+                _snackbarMessage.value = err.message ?: "GitHub write operation failed."
+            }
+        }
     }
 
     fun hasNotificationPermission(): Boolean = container.permissionManager.hasNotificationPermission()

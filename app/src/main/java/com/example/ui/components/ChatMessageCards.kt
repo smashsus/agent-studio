@@ -83,14 +83,14 @@ fun UserMessageBubble(
         horizontalAlignment = Alignment.End
     ) {
         Surface(
-            color = tokens.surface2,
+            color = tokens.glassSurface(useSurface2 = true),
             shape = RoundedCornerShape(
                 topStart = 18.dp,
                 topEnd = 6.dp,
                 bottomStart = 18.dp,
                 bottomEnd = 18.dp
             ),
-            border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.55f)),
+            border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
             modifier = Modifier.widthIn(max = 560.dp)
         ) {
             Column(
@@ -169,8 +169,9 @@ fun AssistantEditorialMessage(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
-                color = tokens.surface2,
-                shape = CircleShape
+                color = tokens.glassSurface(useSurface2 = true),
+                shape = CircleShape,
+                border = BorderStroke(0.6.dp, tokens.glassBorder())
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -347,9 +348,9 @@ fun ToolExecutionRow(
     }
 
     Surface(
-        color = tokens.surface1,
+        color = tokens.glassSurface(useSurface2 = false),
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-        border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.55f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -444,9 +445,9 @@ fun ToolExecutionRow(
                         }
                     }
                     Surface(
-                        color = tokens.background,
+                        color = tokens.glassSurface(useSurface2 = true),
                         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                        border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.55f)),
+                        border = BorderStroke(0.75.dp, tokens.glassBorder()),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -39,13 +40,23 @@ data class AgentSettings(
     val retryLimit: Int = 2,
     val timeoutSeconds: Int = 30,
     val maxSteps: Int = 10,
-    val themeMode: ThemeMode = ThemeMode.WHITE,
+    val themeMode: ThemeMode = ThemeMode.GLASS_LIGHT,
     val restrictNetworkDomains: Boolean = false,
     val allowedDomainsCsv: String = "duckduckgo.com,en.wikipedia.org,github.com,arxiv.org",
-    val longTermMemoryEnabled: Boolean = true,
-    val autoSummarizeTasks: Boolean = true,
+    val longTermMemoryEnabled: Boolean = false,
+    val autoSummarizeTasks: Boolean = false,
+    val contextMateEnabled: Boolean = false,
+    val contextMateChatCount: Int = 10,
     val accessibilityUserConsent: Boolean = false,
-    val disabledTools: Set<String> = emptySet()
+    val disabledTools: Set<String> = emptySet(),
+    // Raw Chat & Expansion Settings
+    val rawChatMode: Boolean = true,
+    val localContextAutoRetrieve: Boolean = false,
+    val localContextTokenBudget: Int = 1200,
+    val localContextMaxDocs: Int = 5,
+    val skillsAutoMatch: Boolean = false,
+    val glassBlurEnabled: Boolean = true,
+    val glassTranslucency: Float = 0.78f
 )
 
 class SettingsStore(private val context: Context) {
@@ -61,8 +72,18 @@ class SettingsStore(private val context: Context) {
         val ALLOWED_DOMAINS = stringPreferencesKey("allowed_domains")
         val LONG_TERM_MEMORY = booleanPreferencesKey("long_term_memory")
         val AUTO_SUMMARIZE_TASKS = booleanPreferencesKey("auto_summarize_tasks")
+        val CONTEXT_MATE_ENABLED = booleanPreferencesKey("context_mate_enabled")
+        val CONTEXT_MATE_CHAT_COUNT = intPreferencesKey("context_mate_chat_count")
         val ACCESSIBILITY_CONSENT = booleanPreferencesKey("accessibility_consent")
         val DISABLED_TOOLS = stringSetPreferencesKey("disabled_tools")
+
+        val RAW_CHAT_MODE = booleanPreferencesKey("raw_chat_mode")
+        val LOCAL_CONTEXT_AUTO_RETRIEVE = booleanPreferencesKey("local_context_auto_retrieve")
+        val LOCAL_CONTEXT_TOKEN_BUDGET = intPreferencesKey("local_context_token_budget")
+        val LOCAL_CONTEXT_MAX_DOCS = intPreferencesKey("local_context_max_docs")
+        val SKILLS_AUTO_MATCH = booleanPreferencesKey("skills_auto_match")
+        val GLASS_BLUR_ENABLED = booleanPreferencesKey("glass_blur_enabled")
+        val GLASS_TRANSLUCENCY = floatPreferencesKey("glass_translucency")
     }
 
     val settings: Flow<AgentSettings> = context.agentSettingsDataStore.data.map { prefs ->
@@ -81,10 +102,19 @@ class SettingsStore(private val context: Context) {
             restrictNetworkDomains = prefs[Keys.RESTRICT_DOMAINS] ?: false,
             allowedDomainsCsv = prefs[Keys.ALLOWED_DOMAINS]
                 ?: "duckduckgo.com,en.wikipedia.org,github.com,arxiv.org",
-            longTermMemoryEnabled = prefs[Keys.LONG_TERM_MEMORY] ?: true,
-            autoSummarizeTasks = prefs[Keys.AUTO_SUMMARIZE_TASKS] ?: true,
+            longTermMemoryEnabled = prefs[Keys.LONG_TERM_MEMORY] ?: false,
+            autoSummarizeTasks = prefs[Keys.AUTO_SUMMARIZE_TASKS] ?: false,
+            contextMateEnabled = prefs[Keys.CONTEXT_MATE_ENABLED] ?: false,
+            contextMateChatCount = (prefs[Keys.CONTEXT_MATE_CHAT_COUNT] ?: 10).coerceIn(10, 25),
             accessibilityUserConsent = prefs[Keys.ACCESSIBILITY_CONSENT] ?: false,
-            disabledTools = prefs[Keys.DISABLED_TOOLS] ?: emptySet()
+            disabledTools = prefs[Keys.DISABLED_TOOLS] ?: emptySet(),
+            rawChatMode = prefs[Keys.RAW_CHAT_MODE] ?: true,
+            localContextAutoRetrieve = prefs[Keys.LOCAL_CONTEXT_AUTO_RETRIEVE] ?: false,
+            localContextTokenBudget = (prefs[Keys.LOCAL_CONTEXT_TOKEN_BUDGET] ?: 1200).coerceIn(200, 8000),
+            localContextMaxDocs = (prefs[Keys.LOCAL_CONTEXT_MAX_DOCS] ?: 5).coerceIn(1, 15),
+            skillsAutoMatch = prefs[Keys.SKILLS_AUTO_MATCH] ?: false,
+            glassBlurEnabled = prefs[Keys.GLASS_BLUR_ENABLED] ?: true,
+            glassTranslucency = (prefs[Keys.GLASS_TRANSLUCENCY] ?: 0.78f).coerceIn(0.45f, 0.96f)
         )
     }
 
@@ -125,6 +155,13 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    suspend fun setContextMatePreferences(enabled: Boolean, chatCount: Int) {
+        context.agentSettingsDataStore.edit {
+            it[Keys.CONTEXT_MATE_ENABLED] = enabled
+            it[Keys.CONTEXT_MATE_CHAT_COUNT] = chatCount.coerceIn(10, 25)
+        }
+    }
+
     suspend fun setAccessibilityConsent(consented: Boolean) {
         context.agentSettingsDataStore.edit { it[Keys.ACCESSIBILITY_CONSENT] = consented }
     }
@@ -134,6 +171,33 @@ class SettingsStore(private val context: Context) {
             val current = prefs[Keys.DISABLED_TOOLS]?.toMutableSet() ?: mutableSetOf()
             if (enabled) current.remove(toolName) else current.add(toolName)
             prefs[Keys.DISABLED_TOOLS] = current
+        }
+    }
+
+    suspend fun setRawChatMode(enabled: Boolean) {
+        context.agentSettingsDataStore.edit { it[Keys.RAW_CHAT_MODE] = enabled }
+    }
+
+    suspend fun setLocalContextPreferences(
+        autoRetrieve: Boolean,
+        tokenBudget: Int,
+        maxDocs: Int
+    ) {
+        context.agentSettingsDataStore.edit {
+            it[Keys.LOCAL_CONTEXT_AUTO_RETRIEVE] = autoRetrieve
+            it[Keys.LOCAL_CONTEXT_TOKEN_BUDGET] = tokenBudget.coerceIn(200, 8000)
+            it[Keys.LOCAL_CONTEXT_MAX_DOCS] = maxDocs.coerceIn(1, 15)
+        }
+    }
+
+    suspend fun setSkillsAutoMatch(enabled: Boolean) {
+        context.agentSettingsDataStore.edit { it[Keys.SKILLS_AUTO_MATCH] = enabled }
+    }
+
+    suspend fun setGlassAppearance(blurEnabled: Boolean, translucency: Float) {
+        context.agentSettingsDataStore.edit {
+            it[Keys.GLASS_BLUR_ENABLED] = blurEnabled
+            it[Keys.GLASS_TRANSLUCENCY] = translucency.coerceIn(0.45f, 0.96f)
         }
     }
 

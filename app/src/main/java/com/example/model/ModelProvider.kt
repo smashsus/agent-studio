@@ -33,13 +33,15 @@ sealed interface ModelResponse {
     data class TextResponse(
         val content: String,
         val reasoningSummary: String? = null,
-        val tokenUsage: TurnTokenUsage? = null
+        val tokenUsage: TurnTokenUsage? = null,
+        val routedVia: String? = null
     ) : ModelResponse
 
     data class ToolCallsResponse(
         val calls: List<ToolCallRequest>,
         val assistantThought: String? = null,
-        val tokenUsage: TurnTokenUsage? = null
+        val tokenUsage: TurnTokenUsage? = null,
+        val routedVia: String? = null
     ) : ModelResponse
 
     data class AwaitingWebBridge(

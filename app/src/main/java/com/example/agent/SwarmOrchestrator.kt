@@ -67,7 +67,8 @@ class SwarmOrchestrator(
         userPrompt: String,
         cleanHistory: List<ModelMessage>,
         baseSettings: AgentSettings,
-        swarmConfig: SwarmConfig
+        swarmConfig: SwarmConfig,
+        extraContextBlock: String = ""
     ): Boolean {
         val runtimes = resolveMemberRuntimes(swarmConfig, baseSettings)
         if (runtimes.size < 2) return false
@@ -84,7 +85,10 @@ class SwarmOrchestrator(
             return false
         }
 
-        val memoryBlock = memoryManager.buildSystemMemoryContext(baseSettings.longTermMemoryEnabled)
+        val baseMemoryBlock = memoryManager.buildSystemMemoryContext(baseSettings.longTermMemoryEnabled)
+        val memoryBlock = listOf(baseMemoryBlock, extraContextBlock)
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
         val totalAgents = runtimes.size
         val maxRounds = swarmConfig.maxCritiqueRounds.coerceIn(1, 3)
 
@@ -120,7 +124,8 @@ class SwarmOrchestrator(
                     conversationId = conversationId,
                     role = "ASSISTANT",
                     toolName = "Swarm #${draft.member.index + 1} · ${draft.member.agent.handle} (${draft.member.effectiveModelId})",
-                    content = draft.text
+                    content = draft.text,
+                    modelId = draft.member.effectiveModelId
                 )
             )
         }
@@ -253,7 +258,8 @@ class SwarmOrchestrator(
                 conversationId = conversationId,
                 role = "ASSISTANT",
                 toolName = "Swarm Equalized ($totalAgents agents · ${equalizer.effectiveModelId})",
-                content = finalText
+                content = finalText,
+                modelId = equalizer.effectiveModelId
             )
         )
 

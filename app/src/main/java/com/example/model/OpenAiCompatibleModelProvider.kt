@@ -43,28 +43,30 @@ class OpenAiCompatibleModelProvider(
 
     override suspend fun generateNextStep(request: ModelRequest): ModelResponse =
         withContext(Dispatchers.IO) {
-            val apiKey = request.providerApiKeyOverride?.takeIf { it.isNotBlank() }
+            val rawKey = request.providerApiKeyOverride?.takeIf { it.isNotBlank() }
                 ?: authManager.getApiKeyForModelTransport()
-                ?: return@withContext ModelResponse.ErrorResponse(
-                    "No API key configured in Android Keystore. Open Providers to connect your API key.",
-                    retryable = false
-                )
-
             val rawBase = request.providerBaseUrlOverride?.takeIf { it.isNotBlank() }
                 ?: request.settings.customBaseUrl.ifBlank { authManager.getSavedApiBaseUrl() }
             val baseUrl = normalizeBaseUrl(rawBase)
             if (baseUrl.isBlank()) {
                 return@withContext ModelResponse.ErrorResponse(
-                    "Endpoint Base URL is not configured. Open Providers to set an HTTPS Base URL.",
+                    "Endpoint Base URL is not configured. Open Providers to set a Base URL.",
                     retryable = false
                 )
             }
-            if (!baseUrl.startsWith("https://")) {
+            if (!isEndpointUrlPermitted(baseUrl)) {
                 return@withContext ModelResponse.ErrorResponse(
-                    "Insecure base URL rejected; HTTPS is required.",
+                    "Insecure public HTTP URL rejected; use HTTPS (or local http://localhost:3001/v1 for self-hosted FreeLLMAPI).",
                     retryable = false
                 )
             }
+            val apiKey = rawKey?.takeIf { it.isNotBlank() }
+                ?: if (isLocalEndpointUrl(baseUrl)) LOCAL_DEFAULT_TOKEN else {
+                    return@withContext ModelResponse.ErrorResponse(
+                        "No API key configured in Android Keystore. Open Providers to connect your API key.",
+                        retryable = false
+                    )
+                }
 
             val modelId = request.settings.modelId.trim()
             if (modelId.isEmpty()) {
@@ -98,12 +100,15 @@ class OpenAiCompatibleModelProvider(
                 }
             }
 
-            val httpRequest = Request.Builder()
+            val httpRequestBuilder = Request.Builder()
                 .url("$baseUrl/chat/completions")
-                .header("Authorization", "Bearer $apiKey")
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .header("User-Agent", USER_AGENT)
+            if (apiKey != LOCAL_DEFAULT_TOKEN) {
+                httpRequestBuilder.header("Authorization", "Bearer $apiKey")
+            }
+            val httpRequest = httpRequestBuilder
                 .post(payload.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
@@ -119,6 +124,7 @@ class OpenAiCompatibleModelProvider(
                             retryable = retryable
                         )
                     }
+                    val routedVia = extractRoutedViaHeader(response)
                     parseResponseBody(
                         body = bodyStr,
                         providerId = resolvedProviderId,
@@ -126,7 +132,8 @@ class OpenAiCompatibleModelProvider(
                         modelId = modelId,
                         systemPrompt = request.systemPrompt,
                         toolsSchemaText = toolsSchemaText,
-                        inputMessageTexts = inputMessageTexts
+                        inputMessageTexts = inputMessageTexts,
+                        routedVia = routedVia
                     )
                 }
             } catch (e: Exception) {
@@ -148,10 +155,12 @@ class OpenAiCompatibleModelProvider(
 
     private fun buildMessagesArray(systemPrompt: String, messages: List<ModelMessage>): JsonArray {
         return buildJsonArray {
-            add(buildJsonObject {
-                put("role", "system")
-                put("content", systemPrompt)
-            })
+            if (systemPrompt.isNotBlank()) {
+                add(buildJsonObject {
+                    put("role", "system")
+                    put("content", systemPrompt)
+                })
+            }
             messages.forEach { msg ->
                 add(buildJsonObject {
                     put("role", msg.role)
@@ -227,26 +236,78 @@ class OpenAiCompatibleModelProvider(
             }
         }
 
+        const val LOCAL_DEFAULT_TOKEN = "__freellmapi_local_no_key__"
+
+        fun isLocalEndpointUrl(rawUrl: String): Boolean {
+            val host = runCatching { java.net.URI(rawUrl.trim()).host?.lowercase() }.getOrNull()
+                ?: return false
+            if (host == "localhost" ||
+                host == "127.0.0.1" ||
+                host == "10.0.2.2" ||
+                host == "::1" ||
+                host == "host.docker.internal" ||
+                host.endsWith(".local") ||
+                host.startsWith("192.168.") ||
+                host.startsWith("10.")
+            ) {
+                return true
+            }
+            if (host.startsWith("172.")) {
+                val secondOctet = host.removePrefix("172.").substringBefore('.').toIntOrNull()
+                if (secondOctet != null && secondOctet in 16..31) return true
+            }
+            return false
+        }
+
+        fun isEndpointUrlPermitted(rawUrl: String): Boolean {
+            val trimmed = rawUrl.trim()
+            if (trimmed.startsWith("https://", ignoreCase = true)) {
+                return runCatching { !java.net.URI(trimmed).host.isNullOrBlank() }.getOrDefault(false)
+            }
+            if (trimmed.startsWith("http://", ignoreCase = true)) {
+                return isLocalEndpointUrl(trimmed)
+            }
+            return false
+        }
+
+        internal fun extractRoutedViaHeader(response: okhttp3.Response): String? {
+            val direct = response.header("X-Routed-Via")?.trim()
+                ?: response.header("X-FreeLLMAPI-Routed-Via")?.trim()
+                ?: response.header("X-Router-Selected")?.trim()
+            if (!direct.isNullOrBlank()) return direct
+            val prov = response.header("X-FreeLLMAPI-Provider")?.trim()
+            val mod = response.header("X-FreeLLMAPI-Model")?.trim()
+            return when {
+                !prov.isNullOrBlank() && !mod.isNullOrBlank() -> "$prov/$mod"
+                !mod.isNullOrBlank() -> mod
+                !prov.isNullOrBlank() -> prov
+                else -> null
+            }
+        }
+
         suspend fun fetchAvailableModels(
             baseUrl: String,
             apiKey: String,
             timeoutSeconds: Long = 20L
         ): Result<List<String>> = withContext(Dispatchers.IO) {
             val cleanBase = normalizeBaseUrl(baseUrl)
-            if (!cleanBase.startsWith("https://")) {
-                return@withContext Result.failure(IllegalArgumentException("HTTPS base URL is required."))
+            if (!isEndpointUrlPermitted(cleanBase)) {
+                return@withContext Result.failure(
+                    IllegalArgumentException("HTTPS URL (or local self-hosted FreeLLMAPI URL) is required.")
+                )
             }
             val cleanKey = apiKey.trim()
-            if (cleanKey.isEmpty()) {
+            if (cleanKey.isEmpty() && !isLocalEndpointUrl(cleanBase)) {
                 return@withContext Result.failure(IllegalArgumentException("API key is required to fetch /models."))
             }
-            val req = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url("$cleanBase/models")
-                .header("Authorization", "Bearer $cleanKey")
                 .header("Accept", "application/json")
                 .header("User-Agent", USER_AGENT)
-                .get()
-                .build()
+            if (cleanKey.isNotEmpty() && cleanKey != LOCAL_DEFAULT_TOKEN) {
+                reqBuilder.header("Authorization", "Bearer $cleanKey")
+            }
+            val req = reqBuilder.get().build()
 
             runCatching {
                 executeRequestWithTlsFallback(req, timeoutSeconds).use { resp ->
@@ -286,14 +347,16 @@ class OpenAiCompatibleModelProvider(
         fun normalizeBaseUrl(rawUrl: String): String {
             var url = rawUrl.trim().trimEnd('/')
             if (url.isEmpty()) return ""
-            val suffixes = listOf("/chat/completions", "/responses", "/messages", "/models")
+            val suffixes = listOf("/chat/completions", "/responses", "/messages", "/models", "/embeddings")
             for (suffix in suffixes) {
                 if (url.endsWith(suffix, ignoreCase = true)) {
                     url = url.dropLast(suffix.length).trimEnd('/')
                 }
             }
+            val parsedPath = runCatching { java.net.URI(url).path.orEmpty() }.getOrDefault("")
             if (url.equals("https://api.fasfas.ai", ignoreCase = true) ||
-                url.equals("https://api.openai.com", ignoreCase = true)
+                url.equals("https://api.openai.com", ignoreCase = true) ||
+                (parsedPath.isBlank() && (isLocalEndpointUrl(url) || url.contains("freellmapi", ignoreCase = true)))
             ) {
                 url = "$url/v1"
             }
@@ -307,7 +370,8 @@ class OpenAiCompatibleModelProvider(
             modelId: String = "model",
             systemPrompt: String = "",
             toolsSchemaText: String = "",
-            inputMessageTexts: List<String> = emptyList()
+            inputMessageTexts: List<String> = emptyList(),
+            routedVia: String? = null
         ): ModelResponse {
             return runCatching {
                 val root = json.parseToJsonElement(body) as? JsonObject
@@ -379,7 +443,8 @@ class OpenAiCompatibleModelProvider(
                         return ModelResponse.ToolCallsResponse(
                             calls = parsedCalls,
                             assistantThought = content.takeIf { it.isNotBlank() } ?: reasoning,
-                            tokenUsage = tokenUsage
+                            tokenUsage = tokenUsage,
+                            routedVia = routedVia
                         )
                     }
                 }
@@ -403,7 +468,8 @@ class OpenAiCompatibleModelProvider(
                     return ModelResponse.ToolCallsResponse(
                         calls = embeddedCalls,
                         assistantThought = reasoning,
-                        tokenUsage = tokenUsage
+                        tokenUsage = tokenUsage,
+                        routedVia = routedVia
                     )
                 }
 
@@ -424,7 +490,8 @@ class OpenAiCompatibleModelProvider(
                 ModelResponse.TextResponse(
                     content = finalContent,
                     reasoningSummary = reasoning,
-                    tokenUsage = tokenUsage
+                    tokenUsage = tokenUsage,
+                    routedVia = routedVia
                 )
             }.getOrElse { err ->
                 ModelResponse.ErrorResponse("Failed to parse model response: ${err.message}")

@@ -2,7 +2,38 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Pure White (Default) — Crisp white & subtle cool paper surfaces, muted slate-blue accent
+// Glass Light (Default) — Frosted cool mist, crisp slate typography, luminous indigo-cerulean accent
+val GlassLightBackground = Color(0xFFF4F7FC)
+val GlassLightSurface1 = Color(0xFFFFFFFF)
+val GlassLightSurface2 = Color(0xFFEBF0F8)
+val GlassLightSurface3 = Color(0xFFE0E8F4)
+val GlassLightBorder = Color(0xFFD0DBE9)
+val GlassLightPrimaryText = Color(0xFF131A26)
+val GlassLightSecondaryText = Color(0xFF4F5D73)
+val GlassLightMutedText = Color(0xFF7B899F)
+val GlassLightPrimaryAccent = Color(0xFF355FA8)
+val GlassLightSecondaryAccent = Color(0xFF4B7F88)
+val GlassLightBackdropTop = Color(0xFFF7FAFF)
+val GlassLightBackdropBottom = Color(0xFFE9EFF9)
+
+// Glass Dark — Translucent obsidian slate, subtle cool highlights, low-glare ice-indigo accent
+val GlassDarkBackground = Color(0xFF0A0F1A)
+val GlassDarkSurface1 = Color(0xFF131B2B)
+val GlassDarkSurface2 = Color(0xFF1B253A)
+val GlassDarkSurface3 = Color(0xFF23304A)
+val GlassDarkBorder = Color(0xFF31425F)
+val GlassDarkPrimaryText = Color(0xFFF0F4FA)
+val GlassDarkSecondaryText = Color(0xFFB1BFD4)
+val GlassDarkMutedText = Color(0xFF7D8CA4)
+val GlassDarkPrimaryAccent = Color(0xFF7FA8FF)
+val GlassDarkSecondaryAccent = Color(0xFF75CFC2)
+val GlassDarkBackdropTop = Color(0xFF090D17)
+val GlassDarkBackdropBottom = Color(0xFF11192A)
+val GlassDarkSuccess = Color(0xFF4CD19E)
+val GlassDarkWarning = Color(0xFFF0B45B)
+val GlassDarkError = Color(0xFFEF7A7A)
+
+// Pure White — Crisp white & subtle cool paper surfaces, muted slate-blue accent
 val WhiteBackground = Color(0xFFFFFFFF)
 val WhiteSurface1 = Color(0xFFFAFBFD)
 val WhiteSurface2 = Color(0xFFF3F5F8)

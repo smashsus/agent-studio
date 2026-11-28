@@ -2,6 +2,7 @@ package com.example.agent
 
 import com.example.authentication.AuthManager
 import com.example.authentication.ProviderMode
+import com.example.context.LocalContextStagingManager
 import com.example.database.AppDatabase
 import com.example.database.ExecutionLogEntity
 import com.example.database.MessageEntity
@@ -11,6 +12,7 @@ import com.example.execution.ExecutionMonitor
 import com.example.execution.PendingApproval
 import com.example.execution.PendingWebBridge
 import com.example.execution.TaskPlanner
+import com.example.memory.ContextMateManager
 import com.example.memory.MemoryLayer
 import com.example.memory.MemoryManager
 import com.example.model.WebBridgeProvider
@@ -26,6 +28,7 @@ import com.example.settings.ProviderRegistryStore
 import com.example.settings.SettingsStore
 import com.example.settings.TokenEstimator
 import com.example.settings.TokenUsageStore
+import com.example.skills.SkillManager
 import com.example.tools.ToolCallRequest
 import com.example.tools.ToolExecutor
 import com.example.tools.ToolRegistry
@@ -37,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 
 sealed interface WebBridgeDecision {
     data class SubmittedReply(val replyText: String) : WebBridgeDecision
@@ -51,6 +55,7 @@ class AgentController(
     private val toolRegistry: ToolRegistry,
     private val toolExecutor: ToolExecutor,
     private val memoryManager: MemoryManager,
+    private val contextMateManager: ContextMateManager,
     private val permissionManager: PermissionManager,
     private val executionMonitor: ExecutionMonitor,
     private val errorRecoveryManager: ErrorRecoveryManager,
@@ -61,7 +66,9 @@ class AgentController(
     private val providerRegistryStore: ProviderRegistryStore,
     private val tokenUsageStore: TokenUsageStore,
     private val swarmConfigStore: SwarmConfigStore,
-    private val swarmOrchestrator: SwarmOrchestrator
+    private val swarmOrchestrator: SwarmOrchestrator,
+    private val localContextStagingManager: LocalContextStagingManager,
+    private val skillManager: SkillManager
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var activeJob: Job? = null
@@ -72,11 +79,18 @@ class AgentController(
         conversationId: Long,
         userPrompt: String,
         attachmentUri: String? = null,
-        attachmentName: String? = null
+        attachmentName: String? = null,
+        githubContextBlock: String = ""
     ) {
         stopExecution()
         activeJob = scope.launch {
-            runMissionInCurrentScope(conversationId, userPrompt, attachmentUri, attachmentName)
+            runMissionInCurrentScope(
+                conversationId = conversationId,
+                userPrompt = userPrompt,
+                attachmentUri = attachmentUri,
+                attachmentName = attachmentName,
+                githubContextBlock = githubContextBlock
+            )
         }
     }
 
@@ -84,7 +98,8 @@ class AgentController(
         conversationId: Long,
         userPrompt: String,
         attachmentUri: String?,
-        attachmentName: String?
+        attachmentName: String?,
+        githubContextBlock: String = ""
     ) {
         val baseSettings = settingsStore.settings.first()
         val activeAgent = agentProfileStore.getActiveAgent()
@@ -128,6 +143,7 @@ class AgentController(
             }
         }
 
+        val resolvedModelTag = resolvedModelId.trim().ifBlank { null }
         conversationManager.updateTitleIfDefault(conversationId, trimmedPrompt.ifEmpty { attachmentName ?: "Document" })
         conversationManager.appendMessage(
             MessageEntity(
@@ -135,24 +151,36 @@ class AgentController(
                 role = "USER",
                 content = trimmedPrompt.ifEmpty { "Analyze attachment: ${attachmentName ?: "file"}" },
                 attachmentUri = attachmentUri,
-                attachmentName = attachmentName
+                attachmentName = attachmentName,
+                modelId = resolvedModelTag
             )
         )
+
+        val isRawChat = settings.rawChatMode
+        val effectiveMaxSteps = if (isRawChat) 1 else settings.maxSteps
 
         executionMonitor.update {
             it.copy(
                 isRunning = true,
-                phase = AgentPhase.PLANNING,
+                phase = if (isRawChat) AgentPhase.PROCESSING_RESULTS else AgentPhase.PLANNING,
                 activeToolName = null,
                 currentStep = 0,
-                maxSteps = settings.maxSteps,
-                statusDetail = "Running ${activeAgent.handle} · Loading memory...",
+                maxSteps = effectiveMaxSteps,
+                statusDetail = if (isRawChat) {
+                    "Raw Chat · Sending message to ${resolvedModelId.ifBlank { resolvedProviderName }}..."
+                } else {
+                    "Running ${activeAgent.handle} · Preparing context & tools..."
+                },
                 pendingApproval = null,
                 pendingWebBridge = null
             )
         }
 
-        val (planId, _) = taskPlanner.createPlanForRequest(conversationId, trimmedPrompt)
+        val planId: Long? = if (!isRawChat) {
+            taskPlanner.createPlanForRequest(conversationId, trimmedPrompt).first
+        } else {
+            null
+        }
         val provider = resolveActiveProvider(resolvedProviderKey, resolvedBaseUrl)
 
         var planStepCursor = 0
@@ -162,15 +190,51 @@ class AgentController(
 
         try {
             val cleanHistory = loadCleanHistoryBeforeLatest(conversationId)
+
+            // 1. Optional inspected Local Context excerpts (never injects whole context folder)
+            val localContextBlock = localContextStagingManager.buildPromptInjectionBlock()
+
+            // 2. Selective modular SKILL.md activation (only relevant/armed skills; never all skills)
+            val (skillsBlock, activatedSkills) = skillManager.selectSkillsForRequest(
+                prompt = trimmedPrompt,
+                autoMatchEnabled = settings.skillsAutoMatch,
+                hasGitHubAttachment = githubContextBlock.isNotBlank()
+            )
+            skillManager.recordActivatedSkills(activatedSkills)
+
+            // 3. Context Mate (disabled by default; skipped in Raw Chat Mode)
+            val contextMateBlock = if (
+                !isRawChat &&
+                provider !is WebBridgeProvider &&
+                settings.contextMateEnabled &&
+                resolvedModelId.isNotBlank()
+            ) {
+                contextMateManager.buildContextForModel(
+                    currentConversationId = conversationId,
+                    modelId = resolvedModelId,
+                    minChatCount = settings.contextMateChatCount
+                ).formattedContextBlock
+            } else {
+                ""
+            }
+
             val swarmCfg = swarmConfigStore.config.value
-            if (provider !is WebBridgeProvider && swarmCfg.enabled && swarmCfg.members.size >= 2) {
+            if (!isRawChat && planId != null && provider !is WebBridgeProvider && swarmCfg.enabled && swarmCfg.members.size >= 2) {
+                val combinedSwarmContext = buildRawChatSystemPrompt(
+                    localContextBlock = localContextBlock,
+                    skillsBlock = skillsBlock,
+                    githubContextBlock = githubContextBlock
+                ).let { extra ->
+                    listOf(contextMateBlock, extra).filter { it.isNotBlank() }.joinToString("\n\n")
+                }
                 val swarmOk = swarmOrchestrator.runSwarmMission(
                     conversationId = conversationId,
                     planId = planId,
                     userPrompt = promptWithAttachment,
                     cleanHistory = cleanHistory,
                     baseSettings = settings,
-                    swarmConfig = swarmCfg
+                    swarmConfig = swarmCfg,
+                    extraContextBlock = combinedSwarmContext
                 )
                 taskPlanner.completePlan(planId, if (swarmOk) "COMPLETED" else "FAILED")
                 executionMonitor.update {
@@ -188,25 +252,48 @@ class AgentController(
                 return
             }
 
-            val systemPrompt = buildSystemPrompt(settings, activeAgent)
+            val systemPrompt = if (isRawChat) {
+                buildRawChatSystemPrompt(
+                    localContextBlock = localContextBlock,
+                    skillsBlock = skillsBlock,
+                    githubContextBlock = githubContextBlock
+                )
+            } else {
+                buildSystemPrompt(
+                    settings = settings,
+                    agent = activeAgent,
+                    contextMateBlock = contextMateBlock,
+                    localContextBlock = localContextBlock,
+                    skillsBlock = skillsBlock,
+                    githubContextBlock = githubContextBlock
+                )
+            }
+
             val modelMessages = cleanHistory.toMutableList().apply {
                 add(ModelMessage(role = "user", content = promptWithAttachment))
             }
 
-            for (step in 1..settings.maxSteps) {
+            val toolsSchema = if (isRawChat) JsonArray(emptyList()) else toolRegistry.toOpenAiToolsSchemaJson(settings.disabledTools)
+            val toolCatalog = if (isRawChat) "" else toolRegistry.buildPromptToolCatalog(settings.disabledTools)
+
+            for (step in 1..effectiveMaxSteps) {
                 executionMonitor.update {
                     it.copy(
                         currentStep = step,
                         phase = AgentPhase.PROCESSING_RESULTS,
-                        statusDetail = "Querying ${resolvedProviderName.ifBlank { provider.providerName }} (Step $step/${settings.maxSteps})..."
+                        statusDetail = if (isRawChat) {
+                            "Streaming from ${resolvedProviderName.ifBlank { provider.providerName }}..."
+                        } else {
+                            "Querying ${resolvedProviderName.ifBlank { provider.providerName }} (Step $step/$effectiveMaxSteps)..."
+                        }
                     )
                 }
 
                 val request = ModelRequest(
                     systemPrompt = systemPrompt,
                     messages = modelMessages.toList(),
-                    toolsSchemaJson = toolRegistry.toOpenAiToolsSchemaJson(settings.disabledTools),
-                    toolCatalogText = toolRegistry.buildPromptToolCatalog(settings.disabledTools),
+                    toolsSchemaJson = toolsSchema,
+                    toolCatalogText = toolCatalog,
                     settings = settings,
                     stepIndex = step,
                     isFirstTurn = step == 1,
@@ -285,7 +372,7 @@ class AgentController(
                             }
                             WebBridgeDecision.RunLocalToolchain -> {
                                 runLocalDirect = true
-                                if (response.suggestedLocalCalls.isNotEmpty()) {
+                                if (!isRawChat && response.suggestedLocalCalls.isNotEmpty()) {
                                     executeToolBatch(
                                         conversationId = conversationId,
                                         planId = planId,
@@ -295,14 +382,18 @@ class AgentController(
                                         settings = settings,
                                         modelMessages = modelMessages
                                     )
-                                    taskPlanner.advancePlanStep(planId, planStepCursor++, "Executed local tools")
+                                    planId?.let { taskPlanner.advancePlanStep(it, planStepCursor++, "Executed local tools") }
                                 } else {
                                     conversationManager.appendMessage(
                                         MessageEntity(
                                             conversationId = conversationId,
                                             role = "ASSISTANT",
                                             toolName = "Web Session",
-                                            content = "No automatic local tool matched this prompt. Open Account & Endpoints to use Embedded Web Session or connect an OpenAI-compatible API endpoint."
+                                            content = if (isRawChat) {
+                                                "Raw Chat Mode disables automatic tool execution. Switch to Agent Tools mode to run local tools."
+                                            } else {
+                                                "No automatic local tool matched this prompt. Open Account & Endpoints to use Embedded Web Session or connect an OpenAI-compatible API endpoint."
+                                            }
                                         )
                                     )
                                     finalCompleted = true
@@ -313,6 +404,19 @@ class AgentController(
                     }
 
                     is ModelResponse.ToolCallsResponse -> {
+                        if (isRawChat) {
+                            conversationManager.appendMessage(
+                                MessageEntity(
+                                    conversationId = conversationId,
+                                    role = "ASSISTANT",
+                                    toolName = settings.modelId.ifBlank { "Assistant" },
+                                    content = response.assistantThought?.takeIf { it.isNotBlank() }
+                                        ?: "Raw Chat Mode is active; tool execution was skipped."
+                                )
+                            )
+                            finalCompleted = true
+                            break
+                        }
                         executeToolBatch(
                             conversationId = conversationId,
                             planId = planId,
@@ -322,7 +426,9 @@ class AgentController(
                             settings = settings,
                             modelMessages = modelMessages
                         )
-                        taskPlanner.advancePlanStep(planId, planStepCursor++, "Executed ${response.calls.joinToString { it.toolName }}")
+                        planId?.let {
+                            taskPlanner.advancePlanStep(it, planStepCursor++, "Executed ${response.calls.joinToString { c -> c.toolName }}")
+                        }
                     }
 
                     is ModelResponse.TextResponse -> {
@@ -333,20 +439,25 @@ class AgentController(
                             }
                             append(response.content)
                         }
+                        val baseModel = settings.modelId.trim().ifBlank { "Model" }
                         val modelTag = if (provider is WebBridgeProvider) {
                             "Web Session"
                         } else {
-                            settings.modelId.trim().ifBlank { "Model" }
+                            val routed = response.routedVia?.takeIf {
+                                it.isNotBlank() && !it.equals(baseModel, ignoreCase = true)
+                            }
+                            if (routed != null) "$baseModel → $routed" else baseModel
                         }
                         conversationManager.appendMessage(
                             MessageEntity(
                                 conversationId = conversationId,
                                 role = "ASSISTANT",
                                 toolName = modelTag,
-                                content = content
+                                content = content,
+                                modelId = if (provider is WebBridgeProvider) null else settings.modelId.trim().ifBlank { null }
                             )
                         )
-                        if (settings.autoSummarizeTasks) {
+                        if (!isRawChat && settings.autoSummarizeTasks) {
                             memoryManager.saveMemory(
                                 layer = MemoryLayer.TASK,
                                 keyName = "Outcome: ${trimmedPrompt.take(36)}",
@@ -367,7 +478,7 @@ class AgentController(
                                 content = "Execution error: ${response.message}"
                             )
                         )
-                        taskPlanner.completePlan(planId, "FAILED")
+                        planId?.let { taskPlanner.completePlan(it, "FAILED") }
                         executionMonitor.update {
                             it.copy(
                                 isRunning = false,
@@ -386,26 +497,26 @@ class AgentController(
                     MessageEntity(
                         conversationId = conversationId,
                         role = "SYSTEM",
-                        content = "Reached configured max step limit (${settings.maxSteps}). Review Execution Log or increase limit in Settings."
+                        content = "Reached configured max step limit ($effectiveMaxSteps). Review Execution Log or increase limit in Settings."
                     )
                 )
             }
-            taskPlanner.completePlan(planId, "COMPLETED")
+            planId?.let { taskPlanner.completePlan(it, "COMPLETED") }
             executionMonitor.update {
                 it.copy(
                     isRunning = false,
                     phase = AgentPhase.COMPLETED,
                     activeToolName = null,
-                    statusDetail = "Task completed"
+                    statusDetail = if (isRawChat) "Reply received" else "Task completed"
                 )
             }
         } catch (e: CancellationException) {
-            taskPlanner.completePlan(planId, "CANCELLED")
+            planId?.let { taskPlanner.completePlan(it, "CANCELLED") }
             conversationManager.appendMessage(
                 MessageEntity(
                     conversationId = conversationId,
                     role = "SYSTEM",
-                    content = "Agent execution cancelled by user."
+                    content = "Execution cancelled by user."
                 )
             )
             executionMonitor.update {
@@ -420,7 +531,7 @@ class AgentController(
             }
             throw e
         } catch (t: Throwable) {
-            taskPlanner.completePlan(planId, "FAILED")
+            planId?.let { taskPlanner.completePlan(it, "FAILED") }
             val msg = t.message ?: t::class.java.simpleName
             conversationManager.appendMessage(
                 MessageEntity(
@@ -444,7 +555,7 @@ class AgentController(
 
     private suspend fun executeToolBatch(
         conversationId: Long,
-        planId: Long,
+        planId: Long?,
         step: Int,
         calls: List<ToolCallRequest>,
         thought: String?,
@@ -592,6 +703,7 @@ class AgentController(
         return when (mode) {
             ProviderMode.OFFICIAL_API, ProviderMode.COMPATIBLE_API -> {
                 if (!resolvedKey.isNullOrBlank() && resolvedBaseUrl.isNotBlank()) apiProvider
+                else if (resolvedBaseUrl.isNotBlank() && OpenAiCompatibleModelProvider.isLocalEndpointUrl(resolvedBaseUrl)) apiProvider
                 else if (authManager.hasApiFallbackConfigured()) apiProvider
                 else webBridgeProvider
             }
@@ -599,7 +711,14 @@ class AgentController(
         }
     }
 
-    private suspend fun buildSystemPrompt(settings: AgentSettings, agent: AgentProfile): String {
+    private suspend fun buildSystemPrompt(
+        settings: AgentSettings,
+        agent: AgentProfile,
+        contextMateBlock: String = "",
+        localContextBlock: String = "",
+        skillsBlock: String = "",
+        githubContextBlock: String = ""
+    ): String {
         val memoryBlock = memoryManager.buildSystemMemoryContext(settings.longTermMemoryEnabled)
         val activeModel = settings.modelId.trim().ifBlank { "autonomous Android agent" }
         return buildString {
@@ -614,6 +733,22 @@ class AgentController(
             if (memoryBlock.isNotBlank()) {
                 appendLine()
                 appendLine(memoryBlock)
+            }
+            if (contextMateBlock.isNotBlank()) {
+                appendLine()
+                appendLine(contextMateBlock)
+            }
+            if (localContextBlock.isNotBlank()) {
+                appendLine()
+                appendLine(localContextBlock)
+            }
+            if (skillsBlock.isNotBlank()) {
+                appendLine()
+                appendLine(skillsBlock)
+            }
+            if (githubContextBlock.isNotBlank()) {
+                appendLine()
+                appendLine(githubContextBlock)
             }
         }.trimEnd()
     }
@@ -672,6 +807,17 @@ class AgentController(
 
         internal fun stripReasoningTrace(content: String): String {
             return content.replaceFirst(reasoningPrefixRegex, "").trim()
+        }
+
+        internal fun buildRawChatSystemPrompt(
+            localContextBlock: String,
+            skillsBlock: String,
+            githubContextBlock: String
+        ): String {
+            return listOf(localContextBlock, skillsBlock, githubContextBlock)
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .joinToString("\n\n")
         }
 
         internal fun stripReasoningTracesAndDeduplicate(history: List<MessageEntity>): List<ModelMessage> {

@@ -9,10 +9,16 @@ import com.example.agent.SwarmConfigStore
 import com.example.agent.SwarmOrchestrator
 import com.example.authentication.AuthManager
 import com.example.authentication.KeystoreVault
+import com.example.context.LocalContextSearchEngine
+import com.example.context.LocalContextStagingManager
+import com.example.context.LocalContextStorage
 import com.example.database.AppDatabase
 import com.example.execution.ErrorRecoveryManager
 import com.example.execution.ExecutionMonitor
 import com.example.execution.TaskPlanner
+import com.example.github.GitHubApiClient
+import com.example.github.GitHubAuthManager
+import com.example.memory.ContextMateManager
 import com.example.memory.MemoryManager
 import com.example.model.OpenAiCompatibleModelProvider
 import com.example.model.WebBridgeProvider
@@ -20,6 +26,7 @@ import com.example.permissions.PermissionManager
 import com.example.settings.ProviderRegistryStore
 import com.example.settings.SettingsStore
 import com.example.settings.TokenUsageStore
+import com.example.skills.SkillManager
 import com.example.tools.AccessibilityTool
 import com.example.tools.AnalyzePdfTool
 import com.example.tools.ClipboardTool
@@ -60,12 +67,25 @@ class AppContainer(context: Context) {
     val swarmConfigStore = SwarmConfigStore(appContext)
     val permissionManager = PermissionManager(appContext)
     val memoryManager = MemoryManager(database)
+    val contextMateManager = ContextMateManager(database)
     val conversationManager = ConversationManager(database)
     val ocrHelper = OcrHelper(appContext)
     val fileManager = WorkspaceFileManager(appContext, ocrHelper)
     val taskPlanner = TaskPlanner(database)
     val executionMonitor = ExecutionMonitor()
     val errorRecoveryManager = ErrorRecoveryManager()
+
+    // Local Markdown Context, Modular SKILL.md, and Native GitHub integrations
+    val localContextStorage = LocalContextStorage(appContext)
+    val localContextSearchEngine = LocalContextSearchEngine(appContext, localContextStorage)
+    val localContextStagingManager = LocalContextStagingManager(
+        context = appContext,
+        storage = localContextStorage,
+        searchEngine = localContextSearchEngine
+    )
+    val skillManager = SkillManager(appContext)
+    val gitHubAuthManager = GitHubAuthManager(appContext, keystoreVault)
+    val gitHubApiClient = GitHubApiClient(gitHubAuthManager)
 
     val toolRegistry = ToolRegistry(
         listOf(
@@ -122,6 +142,7 @@ class AppContainer(context: Context) {
         toolRegistry = toolRegistry,
         toolExecutor = toolExecutor,
         memoryManager = memoryManager,
+        contextMateManager = contextMateManager,
         permissionManager = permissionManager,
         executionMonitor = executionMonitor,
         errorRecoveryManager = errorRecoveryManager,
@@ -132,7 +153,9 @@ class AppContainer(context: Context) {
         providerRegistryStore = providerRegistryStore,
         tokenUsageStore = tokenUsageStore,
         swarmConfigStore = swarmConfigStore,
-        swarmOrchestrator = swarmOrchestrator
+        swarmOrchestrator = swarmOrchestrator,
+        localContextStagingManager = localContextStagingManager,
+        skillManager = skillManager
     )
 }
 

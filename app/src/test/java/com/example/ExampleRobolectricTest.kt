@@ -410,4 +410,170 @@ class ExampleRobolectricTest {
     assertEquals(5L, tokenStore.snapshot.value.overall.requestCount)
     assertEquals(2, tokenStore.snapshot.value.byProvider.size)
   }
+
+  @Test
+  fun `contextMateManager links at least last 10 same-model chats and excludes other models`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = com.example.database.AppDatabase.getInstance(context)
+    val convMgr = com.example.agent.ConversationManager(db)
+    convMgr.clearAllHistory()
+
+    // Create 12 prior chats on "auto:smart"
+    val sameModelIds = mutableListOf<Long>()
+    for (i in 1..12) {
+      val id = convMgr.createConversation("SameModel Chat $i")
+      sameModelIds += id
+      convMgr.appendMessage(
+        com.example.database.MessageEntity(
+          conversationId = id,
+          role = "USER",
+          content = "Prompt $i for smart router",
+          modelId = "auto:smart",
+          timestamp = 1_000L + i * 10L
+        )
+      )
+      convMgr.appendMessage(
+        com.example.database.MessageEntity(
+          conversationId = id,
+          role = "ASSISTANT",
+          toolName = "auto:smart → groq/llama-3.3-70b",
+          content = "> **Reasoning Trace:** hidden\n\nAnswer $i resolved",
+          modelId = "auto:smart",
+          timestamp = 1_001L + i * 10L
+        )
+      )
+    }
+
+    // Create 2 chats on a different model
+    for (j in 1..2) {
+      val otherId = convMgr.createConversation("OtherModel Chat $j")
+      convMgr.appendMessage(
+        com.example.database.MessageEntity(
+          conversationId = otherId,
+          role = "USER",
+          content = "Prompt on other model $j",
+          modelId = "gpt-4o-mini",
+          timestamp = 2_000L + j * 10L
+        )
+      )
+      convMgr.appendMessage(
+        com.example.database.MessageEntity(
+          conversationId = otherId,
+          role = "ASSISTANT",
+          toolName = "gpt-4o-mini",
+          content = "Reply on other model $j",
+          modelId = "gpt-4o-mini",
+          timestamp = 2_001L + j * 10L
+        )
+      )
+    }
+
+    val currentId = convMgr.createConversation("Active Thread")
+    val contextMate = com.example.memory.ContextMateManager(db)
+
+    // Even if a lower value like 3 is passed, Context Mate enforces minimum 10 chats
+    val bundleMin = contextMate.buildContextForModel(currentId, "auto:smart", minChatCount = 3)
+    assertEquals(10, bundleMin.requestedChatLimit)
+    assertEquals(10, bundleMin.matchedChats.size)
+    assertTrue(bundleMin.matchedChats.none { it.conversationId == currentId })
+    assertTrue(bundleMin.matchedChats.none { it.title.startsWith("OtherModel") })
+    assertTrue(bundleMin.formattedContextBlock.contains("Last 10 Same-Model Chats (auto:smart)"))
+    assertTrue(!bundleMin.formattedContextBlock.contains("Reasoning Trace"))
+
+    // Requesting 12 returns all 12 same-model chats
+    val bundle12 = contextMate.buildContextForModel(currentId, "auto:smart", minChatCount = 12)
+    assertEquals(12, bundle12.matchedChats.size)
+  }
+
+  @Test
+  fun `localContextStorage and searchEngine index markdown, retrieve within budget, and save section edits back`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val storage = com.example.context.LocalContextStorage(context)
+    val search = com.example.context.LocalContextSearchEngine(context, storage)
+
+    val created = storage.createMarkdownFile(
+      com.example.context.ContextCategory.PROJECTS,
+      "glass_redesign",
+      """
+      # Glass Redesign
+
+      ## Architecture
+      Use frosted glass surfaces with ambient gradient orbs.
+
+      ## Raw Chat
+      Default mode sends zero prior context unless staged.
+      """.trimIndent()
+    )
+    assertTrue(created.relativePath.endsWith("PROJECTS/glass_redesign.md"))
+
+    val indexedCount = search.rebuildIndex()
+    assertTrue(indexedCount >= 2)
+
+    val hits = search.searchSections("frosted glass ambient", limit = 5)
+    assertTrue(hits.any { it.first.relativePath == created.relativePath })
+
+    val updated = storage.updateSectionInFile(
+      relativePath = created.relativePath,
+      sectionHeading = "Architecture",
+      newSectionBody = "Use translucent surfaces and 1px hairline borders."
+    )
+    assertTrue(updated)
+    val reread = storage.readFile(created.relativePath)
+    assertTrue(reread.contains("translucent surfaces and 1px hairline borders."))
+  }
+
+  @Test
+  fun `skillManager discovers built-in and custom skills and activates only relevant matches`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val mgr = com.example.skills.SkillManager(context)
+    mgr.refreshIndex()
+
+    val custom = mgr.createCustomSkill(
+      slug = "sql_tuning",
+      name = "SQLite FTS Tuning",
+      description = "Optimize FTS5 queries",
+      triggersCsv = "sqlite, fts5, index",
+      instructions = "# SQLite Skill\nPrefer parameterized queries."
+    )
+    assertEquals("custom/sql_tuning", custom.id)
+
+    // Unrelated prompt with autoMatch=false returns zero skills
+    val (emptyBlock, emptyInfos) = mgr.selectSkillsForRequest(
+      prompt = "Hello how are you",
+      autoMatchEnabled = false
+    )
+    assertEquals("", emptyBlock)
+    assertTrue(emptyInfos.isEmpty())
+
+    // Matching prompt with autoMatch=true activates matching skill without injecting all skills
+    val (matchedBlock, matchedInfos) = mgr.selectSkillsForRequest(
+      prompt = "Help optimize my sqlite fts5 query",
+      autoMatchEnabled = true
+    )
+    assertTrue(matchedInfos.any { it.skillId == "custom/sql_tuning" })
+    assertTrue(matchedInfos.size <= 2)
+    assertTrue(matchedBlock.contains("SQLite FTS Tuning"))
+  }
+
+  @Test
+  fun `gitHubApiClient decodes base64 file content response`() {
+    val encoded = android.util.Base64.encodeToString(
+      "fun main() = println(\"Glass\")".toByteArray(Charsets.UTF_8),
+      android.util.Base64.NO_WRAP
+    )
+    val json = """
+      {
+        "path": "src/Main.kt",
+        "name": "Main.kt",
+        "sha": "abc123",
+        "size": 29,
+        "encoding": "base64",
+        "content": "$encoded"
+      }
+    """.trimIndent()
+    val parsed = com.example.github.GitHubApiClient.parseFileContentJson(json, "main")
+    assertEquals("src/Main.kt", parsed.path)
+    assertEquals("main", parsed.branch)
+    assertEquals("fun main() = println(\"Glass\")", parsed.content)
+  }
 }

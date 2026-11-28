@@ -1,11 +1,8 @@
 package com.example.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -13,16 +10,22 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-enum class ThemeMode(val label: String, val swatchColor: Color) {
-    WHITE("Pure White", WhitePrimaryAccent),
-    LINEN("Warm Paper", LinenPrimaryAccent),
-    SAGE("Soft Sage", SagePrimaryAccent),
-    SKY("Pale Mist", SkyPrimaryAccent),
-    LAVENDER("Soft Lilac", LavenderPrimaryAccent);
+enum class ThemeMode(
+    val label: String,
+    val swatchColor: Color,
+    val isDark: Boolean = false
+) {
+    GLASS_LIGHT("Glass Light", GlassLightPrimaryAccent, isDark = false),
+    GLASS_DARK("Glass Dark", GlassDarkPrimaryAccent, isDark = true),
+    WHITE("Pure White", WhitePrimaryAccent, isDark = false),
+    LINEN("Warm Paper", LinenPrimaryAccent, isDark = false),
+    SAGE("Soft Sage", SagePrimaryAccent, isDark = false),
+    SKY("Pale Mist", SkyPrimaryAccent, isDark = false),
+    LAVENDER("Soft Lilac", LavenderPrimaryAccent, isDark = false);
 
     companion object {
         fun fromStored(raw: String?): ThemeMode {
-            if (raw.isNullOrBlank()) return WHITE
+            if (raw.isNullOrBlank()) return GLASS_LIGHT
             return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: WHITE
         }
     }
@@ -43,8 +46,25 @@ data class SwissTokens(
     val success: Color,
     val warning: Color,
     val error: Color,
-    val isDark: Boolean = false
-)
+    val isDark: Boolean = false,
+    val glassBackdropTop: Color = background,
+    val glassBackdropBottom: Color = surface2,
+    val glassOrbPrimary: Color = primaryAccent.copy(alpha = 0.14f),
+    val glassOrbSecondary: Color = secondaryAccent.copy(alpha = 0.12f),
+    val glassHighlightBorder: Color = Color.White.copy(alpha = 0.65f),
+    val glassTranslucency: Float = 0.78f,
+    val glassBlurEnabled: Boolean = true
+) {
+    fun glassSurface(useSurface2: Boolean = false): Color {
+        val base = if (useSurface2) surface2 else surface1
+        val alpha = if (useSurface2) (glassTranslucency - 0.06f).coerceIn(0.42f, 0.95f) else glassTranslucency.coerceIn(0.48f, 0.96f)
+        return base.copy(alpha = alpha)
+    }
+
+    fun glassBorder(custom: Color? = null): Color {
+        return custom ?: if (isDark) glassHighlightBorder else border.copy(alpha = 0.72f)
+    }
+}
 
 object SwissGeometry {
     val screenPadding = 16.dp
@@ -54,22 +74,22 @@ object SwissGeometry {
     val cardPadding = 16.dp
     val radiusSmall = 10.dp
     val radiusStandard = 14.dp
-    val radiusCard = 16.dp
-    val radiusComposer = 22.dp
-    val radiusLarge = 18.dp
-    val radiusDialog = 22.dp
-    val borderWidth = 0.85.dp
+    val radiusCard = 18.dp
+    val radiusComposer = 24.dp
+    val radiusLarge = 20.dp
+    val radiusDialog = 24.dp
+    val borderWidth = 0.75.dp
     val iconSize = 21.dp
     val bottomNavHeight = 74.dp
 }
 
 object SwissOpacity {
     const val primaryText = 1.00f
-    const val secondaryText = 0.72f
-    const val metadata = 0.55f
+    const val secondaryText = 0.76f
+    const val metadata = 0.58f
     const val disabled = 0.38f
-    const val placeholder = 0.50f
-    const val divider = 0.55f
+    const val placeholder = 0.52f
+    const val divider = 0.50f
     const val pressOverlay = 0.08f
     const val modalBackdrop = 0.55f
 }
@@ -82,6 +102,50 @@ object SwissMotion {
     const val screenDurationMs = 220
     const val dialogDurationMs = 180
 }
+
+private val GlassLightTokens = SwissTokens(
+    background = GlassLightBackground,
+    surface1 = GlassLightSurface1,
+    surface2 = GlassLightSurface2,
+    surface3 = GlassLightSurface3,
+    border = GlassLightBorder,
+    primaryText = GlassLightPrimaryText,
+    secondaryText = GlassLightSecondaryText,
+    mutedText = GlassLightMutedText,
+    primaryAccent = GlassLightPrimaryAccent,
+    secondaryAccent = GlassLightSecondaryAccent,
+    success = SoftSuccess,
+    warning = SoftWarning,
+    error = SoftError,
+    isDark = false,
+    glassBackdropTop = GlassLightBackdropTop,
+    glassBackdropBottom = GlassLightBackdropBottom,
+    glassOrbPrimary = Color(0xFF7FA8E8).copy(alpha = 0.20f),
+    glassOrbSecondary = Color(0xFF7BC7CF).copy(alpha = 0.16f),
+    glassHighlightBorder = Color.White.copy(alpha = 0.76f)
+)
+
+private val GlassDarkTokens = SwissTokens(
+    background = GlassDarkBackground,
+    surface1 = GlassDarkSurface1,
+    surface2 = GlassDarkSurface2,
+    surface3 = GlassDarkSurface3,
+    border = GlassDarkBorder,
+    primaryText = GlassDarkPrimaryText,
+    secondaryText = GlassDarkSecondaryText,
+    mutedText = GlassDarkMutedText,
+    primaryAccent = GlassDarkPrimaryAccent,
+    secondaryAccent = GlassDarkSecondaryAccent,
+    success = GlassDarkSuccess,
+    warning = GlassDarkWarning,
+    error = GlassDarkError,
+    isDark = true,
+    glassBackdropTop = GlassDarkBackdropTop,
+    glassBackdropBottom = GlassDarkBackdropBottom,
+    glassOrbPrimary = Color(0xFF3E6AC2).copy(alpha = 0.25f),
+    glassOrbSecondary = Color(0xFF2B8D86).copy(alpha = 0.20f),
+    glassHighlightBorder = Color(0xFF9BB6E6).copy(alpha = 0.24f)
+)
 
 private val WhiteTokens = SwissTokens(
     background = WhiteBackground,
@@ -96,7 +160,9 @@ private val WhiteTokens = SwissTokens(
     secondaryAccent = WhiteSecondaryAccent,
     success = SoftSuccess,
     warning = SoftWarning,
-    error = SoftError
+    error = SoftError,
+    glassOrbPrimary = WhitePrimaryAccent.copy(alpha = 0.10f),
+    glassOrbSecondary = WhiteSecondaryAccent.copy(alpha = 0.08f)
 )
 
 private val LinenTokens = SwissTokens(
@@ -112,7 +178,9 @@ private val LinenTokens = SwissTokens(
     secondaryAccent = LinenSecondaryAccent,
     success = SoftSuccess,
     warning = SoftWarning,
-    error = SoftError
+    error = SoftError,
+    glassOrbPrimary = LinenPrimaryAccent.copy(alpha = 0.10f),
+    glassOrbSecondary = LinenSecondaryAccent.copy(alpha = 0.08f)
 )
 
 private val SageTokens = SwissTokens(
@@ -128,7 +196,9 @@ private val SageTokens = SwissTokens(
     secondaryAccent = SageSecondaryAccent,
     success = SoftSuccess,
     warning = SoftWarning,
-    error = SoftError
+    error = SoftError,
+    glassOrbPrimary = SagePrimaryAccent.copy(alpha = 0.12f),
+    glassOrbSecondary = SageSecondaryAccent.copy(alpha = 0.10f)
 )
 
 private val SkyTokens = SwissTokens(
@@ -144,7 +214,9 @@ private val SkyTokens = SwissTokens(
     secondaryAccent = SkySecondaryAccent,
     success = SoftSuccess,
     warning = SoftWarning,
-    error = SoftError
+    error = SoftError,
+    glassOrbPrimary = SkyPrimaryAccent.copy(alpha = 0.12f),
+    glassOrbSecondary = SkySecondaryAccent.copy(alpha = 0.10f)
 )
 
 private val LavenderTokens = SwissTokens(
@@ -160,10 +232,14 @@ private val LavenderTokens = SwissTokens(
     secondaryAccent = LavenderSecondaryAccent,
     success = SoftSuccess,
     warning = SoftWarning,
-    error = SoftError
+    error = SoftError,
+    glassOrbPrimary = LavenderPrimaryAccent.copy(alpha = 0.12f),
+    glassOrbSecondary = LavenderSecondaryAccent.copy(alpha = 0.10f)
 )
 
 fun tokensForTheme(mode: ThemeMode): SwissTokens = when (mode) {
+    ThemeMode.GLASS_LIGHT -> GlassLightTokens
+    ThemeMode.GLASS_DARK -> GlassDarkTokens
     ThemeMode.WHITE -> WhiteTokens
     ThemeMode.LINEN -> LinenTokens
     ThemeMode.SAGE -> SageTokens
@@ -171,58 +247,38 @@ fun tokensForTheme(mode: ThemeMode): SwissTokens = when (mode) {
     ThemeMode.LAVENDER -> LavenderTokens
 }
 
-private fun buildLightColorScheme(t: SwissTokens): ColorScheme = lightColorScheme(
-    primary = t.primaryAccent,
-    onPrimary = Color.White,
-    primaryContainer = t.surface2,
-    onPrimaryContainer = t.primaryText,
-    secondary = t.secondaryAccent,
-    onSecondary = Color.White,
-    secondaryContainer = t.surface3,
-    onSecondaryContainer = t.primaryText,
-    tertiary = t.success,
-    onTertiary = Color.White,
-    background = t.background,
-    onBackground = t.primaryText,
-    surface = t.surface1,
-    onSurface = t.primaryText,
-    surfaceVariant = t.surface2,
-    onSurfaceVariant = t.secondaryText,
-    surfaceContainerLowest = t.surface1,
-    surfaceContainerLow = t.surface1,
-    surfaceContainer = t.surface2,
-    surfaceContainerHigh = t.surface3,
-    surfaceContainerHighest = t.surface3,
-    outline = t.border,
-    outlineVariant = t.border,
-    error = t.error,
-    onError = Color.White,
-    errorContainer = t.surface2,
-    onErrorContainer = t.error
-)
+val LocalSwissTokens = staticCompositionLocalOf { GlassLightTokens }
 
-val LocalSwissTokens = staticCompositionLocalOf { WhiteTokens }
-
-val SwissShapes = Shapes(
-    small = RoundedCornerShape(SwissGeometry.radiusSmall),
-    medium = RoundedCornerShape(SwissGeometry.radiusStandard),
-    large = RoundedCornerShape(SwissGeometry.radiusLarge),
-    extraLarge = RoundedCornerShape(SwissGeometry.radiusDialog)
-)
+val SwissShapes: Shapes = GlassShapes
 
 @Composable
 fun AgentStudioTheme(
-    themeMode: ThemeMode = ThemeMode.WHITE,
+    themeMode: ThemeMode = ThemeMode.GLASS_LIGHT,
+    glassBlurEnabled: Boolean = true,
+    glassTranslucency: Float = 0.78f,
     content: @Composable () -> Unit
 ) {
-    val tokens = tokensForTheme(themeMode)
-    val colorScheme = buildLightColorScheme(tokens)
+    val clampedTranslucency = glassTranslucency.coerceIn(0.45f, 0.96f)
+    val baseTokens = tokensForTheme(themeMode)
+    val tokens = baseTokens.copy(
+        glassBlurEnabled = glassBlurEnabled,
+        glassTranslucency = clampedTranslucency
+    )
+    val glassConfig = GlassThemeConfig(
+        blurEnabled = glassBlurEnabled,
+        translucency = clampedTranslucency,
+        isDark = tokens.isDark
+    )
+    val colorScheme = glassColorSchemeFor(tokens)
 
-    CompositionLocalProvider(LocalSwissTokens provides tokens) {
+    CompositionLocalProvider(
+        LocalSwissTokens provides tokens,
+        LocalGlassConfig provides glassConfig
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = SwissTypography,
-            shapes = SwissShapes,
+            shapes = GlassShapes,
             content = content
         )
     }

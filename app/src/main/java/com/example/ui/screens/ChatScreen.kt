@@ -207,7 +207,7 @@ fun ChatScreen(
         effectiveModelId.ifBlank { "Pick Model" }
     }
 
-    val stagedContextCount = contextStageState.excerpts.count { it.included }
+    val stagedContextCount = contextStageState.includedExcerpts.size
 
     Column(
         modifier = modifier

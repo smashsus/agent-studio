@@ -213,7 +213,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
         currentDestination?.hasRoute(dest.route::class) == true
     }
 
-    val stagedCount = contextStageState.excerpts.count { it.included }
+    val stagedCount = contextStageState.includedExcerpts.size
     val enabledSkillsCount = skills.count { it.enabled }
     val githubBadge = when (val auth = gitHubAuth) {
         is GitHubAuthState.Authenticated -> "@${auth.login}"

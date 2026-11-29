@@ -97,6 +97,15 @@ data class GitHubContextAttachment(
     val contentSnippet: String
 )
 
+data class GitHubTreeEntry(
+    val path: String,
+    val type: String, // "blob" or "tree"
+    val sizeBytes: Long,
+    val sha: String
+) {
+    val isBlob: Boolean get() = type == "blob"
+}
+
 sealed interface PendingGitHubWriteAction {
     val title: String
     val summary: String

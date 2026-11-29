@@ -70,6 +70,7 @@ import java.util.Locale
 @Composable
 fun MemoryScreen(
     viewModel: MainViewModel,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
@@ -115,6 +116,7 @@ fun MemoryScreen(
         SwissTopBar(
             title = "Memory",
             subtitle = "${messages.size + taskMemories.size + longTermMemories.size} stored items",
+            onBack = onBack,
             actions = {
                 if (selectedTab != 0) {
                     IconButton(

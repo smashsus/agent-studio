@@ -60,16 +60,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.duotone.Code
-import com.adamglin.phosphoricons.fill.Folder
+import com.adamglin.phosphoricons.fill.ChatsCircle
+import com.adamglin.phosphoricons.fill.Code
+import com.adamglin.phosphoricons.fill.GearSix
+import com.adamglin.phosphoricons.fill.House
 import com.adamglin.phosphoricons.regular.ChatsCircle
-import com.adamglin.phosphoricons.regular.FileCode
-import com.adamglin.phosphoricons.regular.Folder
+import com.adamglin.phosphoricons.regular.Code
 import com.adamglin.phosphoricons.regular.GearSix
-import com.adamglin.phosphoricons.regular.Wrench
+import com.adamglin.phosphoricons.regular.House
 import com.example.github.GitHubAuthState
 import com.example.ui.MainViewModel
 import com.example.ui.components.GlassDrawerIcons
@@ -92,6 +92,9 @@ import com.example.ui.screens.WorkspaceScreen
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
+import com.example.ui.theme.glassChromeBlur
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -120,35 +123,28 @@ private val topLevelDestinations = listOf(
     TopLevelDestination(
         ChatRoute(),
         "Chats",
-        PhosphorIcons.Regular.ChatsCircle,
+        PhosphorIcons.Fill.ChatsCircle,
         PhosphorIcons.Regular.ChatsCircle,
         "nav_chats"
     ),
     TopLevelDestination(
-        LocalContextRoute,
-        "Context",
-        PhosphorIcons.Fill.Folder,
-        PhosphorIcons.Regular.Folder,
-        "nav_local_context"
-    ),
-    TopLevelDestination(
-        SkillsRoute,
-        "Skills",
-        PhosphorIcons.Regular.Wrench,
-        PhosphorIcons.Regular.Wrench,
-        "nav_skills"
+        WorkspaceRoute,
+        "Workspace",
+        PhosphorIcons.Fill.House,
+        PhosphorIcons.Regular.House,
+        "nav_workspace"
     ),
     TopLevelDestination(
         GitHubRoute,
         "GitHub",
-        PhosphorIcons.Duotone.Code,
-        PhosphorIcons.Regular.FileCode,
+        PhosphorIcons.Fill.Code,
+        PhosphorIcons.Regular.Code,
         "nav_github"
     ),
     TopLevelDestination(
         SettingsRoute,
         "Settings",
-        PhosphorIcons.Regular.GearSix,
+        PhosphorIcons.Fill.GearSix,
         PhosphorIcons.Regular.GearSix,
         "nav_settings"
     )
@@ -161,6 +157,8 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val drawerHazeState = remember { HazeState() }
+    val navBarHazeState = remember { HazeState() }
     val scope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -181,14 +179,6 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.openChatEvents.collect {
-            navController.navigate(ChatRoute()) {
-                launchSingleTop = true
-            }
-        }
-    }
-
     val navigateToTopLevel: (Any) -> Unit = { route ->
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -196,6 +186,12 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.openChatEvents.collect {
+            navigateToTopLevel(ChatRoute())
         }
     }
 
@@ -212,6 +208,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
     val isTopLevel = topLevelDestinations.any { dest ->
         currentDestination?.hasRoute(dest.route::class) == true
     }
+    val isChatRoute = currentDestination?.hasRoute(ChatRoute::class) == true
 
     val stagedCount = contextStageState.includedExcerpts.size
     val enabledSkillsCount = skills.count { it.enabled }
@@ -226,7 +223,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
             id = "chats",
             label = "Chats",
             subtitle = if (settings.rawChatMode) "Zero prior context · Raw Chat" else "Agent Tools & Swarm mode",
-            selectedIcon = PhosphorIcons.Regular.ChatsCircle,
+            selectedIcon = PhosphorIcons.Fill.ChatsCircle,
             unselectedIcon = PhosphorIcons.Regular.ChatsCircle,
             isSelected = currentDestination?.hasRoute(ChatRoute::class) == true,
             badgeText = if (summaries.isNotEmpty()) "${summaries.size}" else null,
@@ -234,33 +231,22 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
             onClick = { closeDrawerAndNavigateTopLevel(ChatRoute()) }
         ),
         GlassDrawerPanelItem(
-            id = "local_context",
-            label = "Local Context",
-            subtitle = "/local_context/ · ${contextFiles.size} Markdown files",
-            selectedIcon = PhosphorIcons.Fill.Folder,
-            unselectedIcon = PhosphorIcons.Regular.Folder,
-            isSelected = currentDestination?.hasRoute(LocalContextRoute::class) == true,
-            badgeText = if (stagedCount > 0) "$stagedCount staged" else null,
-            testTag = "drawer_nav_local_context",
-            onClick = { closeDrawerAndNavigateTopLevel(LocalContextRoute) }
-        ),
-        GlassDrawerPanelItem(
-            id = "skills",
-            label = "Skills",
-            subtitle = "/skills/ · Modular SKILL.md library",
-            selectedIcon = PhosphorIcons.Regular.Wrench,
-            unselectedIcon = PhosphorIcons.Regular.Wrench,
-            isSelected = currentDestination?.hasRoute(SkillsRoute::class) == true,
-            badgeText = "$enabledSkillsCount/${skills.size}",
-            testTag = "drawer_nav_skills",
-            onClick = { closeDrawerAndNavigateTopLevel(SkillsRoute) }
+            id = "workspace",
+            label = "Workspace",
+            subtitle = "Launchpad, active mission & quick actions",
+            selectedIcon = PhosphorIcons.Fill.House,
+            unselectedIcon = PhosphorIcons.Regular.House,
+            isSelected = currentDestination?.hasRoute(WorkspaceRoute::class) == true,
+            badgeText = if (stagedCount > 0) "$stagedCount ctx" else null,
+            testTag = "drawer_nav_workspace",
+            onClick = { closeDrawerAndNavigateTopLevel(WorkspaceRoute) }
         ),
         GlassDrawerPanelItem(
             id = "github",
             label = "GitHub",
-            subtitle = "Browse repos, PRs & confirmed writes",
-            selectedIcon = PhosphorIcons.Duotone.Code,
-            unselectedIcon = PhosphorIcons.Regular.FileCode,
+            subtitle = "Browse repos, PRs & direct push/pull",
+            selectedIcon = PhosphorIcons.Fill.Code,
+            unselectedIcon = PhosphorIcons.Regular.Code,
             isSelected = currentDestination?.hasRoute(GitHubRoute::class) == true,
             badgeText = githubBadge,
             testTag = "drawer_nav_github",
@@ -269,8 +255,8 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
         GlassDrawerPanelItem(
             id = "settings",
             label = "Settings",
-            subtitle = "Models, Raw Chat, Glass UI & tools",
-            selectedIcon = PhosphorIcons.Regular.GearSix,
+            subtitle = "Models, Raw Chat, Appearance & tools",
+            selectedIcon = PhosphorIcons.Fill.GearSix,
             unselectedIcon = PhosphorIcons.Regular.GearSix,
             isSelected = currentDestination?.hasRoute(SettingsRoute::class) == true,
             badgeText = if (settings.rawChatMode) "Raw" else "Tools",
@@ -281,16 +267,22 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
 
     val drawerUtilities = listOf(
         GlassDrawerUtilityItem(
-            label = "AI Providers & Web Auth",
-            icon = GlassDrawerIcons.Providers,
-            testTag = "drawer_util_auth",
-            onClick = { closeDrawerAndPush(AuthRoute) }
+            label = "Local Context (${contextFiles.size} files)",
+            icon = GlassDrawerIcons.Files,
+            testTag = "drawer_util_local_context",
+            onClick = { closeDrawerAndPush(LocalContextRoute) }
         ),
         GlassDrawerUtilityItem(
-            label = "Workspace Launchpad",
-            icon = GlassDrawerIcons.Workspace,
-            testTag = "drawer_util_workspace",
-            onClick = { closeDrawerAndPush(WorkspaceRoute) }
+            label = "Skills Library ($enabledSkillsCount/${skills.size})",
+            icon = GlassDrawerIcons.Skills,
+            testTag = "drawer_util_skills",
+            onClick = { closeDrawerAndPush(SkillsRoute) }
+        ),
+        GlassDrawerUtilityItem(
+            label = "Files & Shell Sandbox",
+            icon = GlassDrawerIcons.Files,
+            testTag = "drawer_util_files",
+            onClick = { closeDrawerAndPush(FilesRoute) }
         ),
         GlassDrawerUtilityItem(
             label = "Activity & Execution Logs",
@@ -299,10 +291,10 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
             onClick = { closeDrawerAndPush(ActivityRoute) }
         ),
         GlassDrawerUtilityItem(
-            label = "Files & Shell Sandbox",
-            icon = GlassDrawerIcons.Files,
-            testTag = "drawer_util_files",
-            onClick = { closeDrawerAndPush(FilesRoute) }
+            label = "AI Providers & Web Auth",
+            icon = GlassDrawerIcons.Providers,
+            testTag = "drawer_util_auth",
+            onClick = { closeDrawerAndPush(AuthRoute) }
         )
     )
 
@@ -319,11 +311,13 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
             activeModeLabel = if (settings.rawChatMode) "Raw Chat" else "Agent Tools",
             activeModelLabel = settings.modelId,
             themeLabel = settings.themeMode.label,
+            backdropHazeState = drawerHazeState,
             onCloseDrawer = { scope.launch { drawerState.close() } }
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    .hazeSource(drawerHazeState)
                     .background(Color.Transparent)
             ) {
                 val useRail = maxWidth >= 700.dp
@@ -333,9 +327,10 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                     contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
-                        if (!useRail && isTopLevel) {
+                        if (!useRail && isTopLevel && !isChatRoute) {
                             GlassBottomNavigationBar(
                                 currentDestination = currentDestination,
+                                hazeState = navBarHazeState,
                                 onSelect = navigateToTopLevel
                             )
                         }
@@ -375,17 +370,23 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                             }
                         }
 
-                        NavHost(
-                            navController = navController,
-                            startDestination = ChatRoute(),
-                            enterTransition = {
-                                fadeIn(tween(SwissMotion.screenDurationMs, easing = SwissMotion.standardEasing))
-                            },
-                            exitTransition = {
-                                fadeOut(tween(SwissMotion.screenDurationMs, easing = SwissMotion.standardEasing))
-                            },
-                            modifier = Modifier.weight(1f).fillMaxSize()
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .hazeSource(navBarHazeState)
                         ) {
+                            NavHost(
+                                navController = navController,
+                                startDestination = ChatRoute(),
+                                enterTransition = {
+                                    fadeIn(tween(SwissMotion.screenDurationMs, easing = SwissMotion.standardEasing))
+                                },
+                                exitTransition = {
+                                    fadeOut(tween(SwissMotion.screenDurationMs, easing = SwissMotion.standardEasing))
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                             composable<ChatRoute> { entry ->
                                 val route = entry.toRoute<ChatRoute>()
                                 ChatScreen(
@@ -396,10 +397,16 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                                 )
                             }
                             composable<LocalContextRoute> {
-                                LocalContextScreen(viewModel = viewModel)
+                                LocalContextScreen(
+                                    viewModel = viewModel,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable<SkillsRoute> {
-                                SkillsScreen(viewModel = viewModel)
+                                SkillsScreen(
+                                    viewModel = viewModel,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable<GitHubRoute> {
                                 GitHubScreen(viewModel = viewModel)
@@ -409,7 +416,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                                     viewModel = viewModel,
                                     onBack = null,
                                     onOpenProviders = { navController.navigate(AuthRoute) },
-                                    onOpenWorkspace = { navController.navigate(WorkspaceRoute) },
+                                    onOpenWorkspace = { navigateToTopLevel(WorkspaceRoute) },
                                     onOpenActivity = { navController.navigate(ActivityRoute) },
                                     onOpenFiles = { navController.navigate(FilesRoute) },
                                     onOpenMemory = { navController.navigate(MemoryRoute) }
@@ -419,8 +426,12 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                                 WorkspaceScreen(
                                     viewModel = viewModel,
                                     onOpenChat = { prefill ->
-                                        navController.navigate(ChatRoute(prefillPrompt = prefill)) {
-                                            launchSingleTop = true
+                                        if (prefill.isBlank()) {
+                                            navigateToTopLevel(ChatRoute())
+                                        } else {
+                                            navController.navigate(ChatRoute(prefillPrompt = prefill)) {
+                                                launchSingleTop = true
+                                            }
                                         }
                                     },
                                     onNavigateToAuth = { navController.navigate(AuthRoute) },
@@ -430,13 +441,22 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                                 )
                             }
                             composable<ActivityRoute> {
-                                ActivityScreen(viewModel = viewModel)
+                                ActivityScreen(
+                                    viewModel = viewModel,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable<MemoryRoute> {
-                                MemoryScreen(viewModel = viewModel)
+                                MemoryScreen(
+                                    viewModel = viewModel,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable<FilesRoute> {
-                                FilesAndSandboxScreen(viewModel = viewModel)
+                                FilesAndSandboxScreen(
+                                    viewModel = viewModel,
+                                    onBack = { navController.popBackStack() }
+                                )
                             }
                             composable<AuthRoute> {
                                 AuthScreen(
@@ -444,6 +464,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                                     onBack = { navController.popBackStack() },
                                     onOpenSettings = { navigateToTopLevel(SettingsRoute) }
                                 )
+                            }
                             }
                         }
                     }
@@ -464,13 +485,14 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
 @Composable
 private fun GlassBottomNavigationBar(
     currentDestination: androidx.navigation.NavDestination?,
+    hazeState: HazeState? = null,
     onSelect: (Any) -> Unit
 ) {
     val tokens = LocalSwissTokens.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.glassSurface(useSurface2 = false))
+            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
             .navigationBarsPadding()
     ) {
         SwissDivider()

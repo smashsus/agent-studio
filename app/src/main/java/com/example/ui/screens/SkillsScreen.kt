@@ -68,10 +68,13 @@ import com.example.ui.components.SwissTopBar
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 @Composable
 fun SkillsScreen(
     viewModel: MainViewModel,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
@@ -79,6 +82,7 @@ fun SkillsScreen(
     val armedIds by viewModel.manuallyArmedSkillIds.collectAsStateWithLifecycle()
     val lastActivated by viewModel.lastActivatedSkills.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val hazeState = remember { HazeState() }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var editingSkill by remember { mutableStateOf<SkillDefinition?>(null) }
@@ -123,6 +127,8 @@ fun SkillsScreen(
         SwissTopBar(
             title = "Skills",
             subtitle = "/skills/ · Modular SKILL.md definitions",
+            onBack = onBack,
+            hazeState = hazeState,
             actions = {
                 IconButton(
                     onClick = { importLauncher.launch(arrayOf("text/markdown", "text/plain", "*/*")) },
@@ -160,6 +166,7 @@ fun SkillsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .hazeSource(hazeState)
                 .testTag("skills_list"),
             contentPadding = PaddingValues(SwissGeometry.screenPadding),
             verticalArrangement = Arrangement.spacedBy(14.dp)

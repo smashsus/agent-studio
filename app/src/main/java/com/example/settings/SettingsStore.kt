@@ -40,7 +40,7 @@ data class AgentSettings(
     val retryLimit: Int = 2,
     val timeoutSeconds: Int = 30,
     val maxSteps: Int = 10,
-    val themeMode: ThemeMode = ThemeMode.GLASS_LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val restrictNetworkDomains: Boolean = false,
     val allowedDomainsCsv: String = "duckduckgo.com,en.wikipedia.org,github.com,arxiv.org",
     val longTermMemoryEnabled: Boolean = false,
@@ -56,7 +56,8 @@ data class AgentSettings(
     val localContextMaxDocs: Int = 5,
     val skillsAutoMatch: Boolean = false,
     val glassBlurEnabled: Boolean = true,
-    val glassTranslucency: Float = 0.78f
+    val glassTranslucency: Float = 0.78f,
+    val githubDirectAgentAccess: Boolean = true
 )
 
 class SettingsStore(private val context: Context) {
@@ -84,6 +85,7 @@ class SettingsStore(private val context: Context) {
         val SKILLS_AUTO_MATCH = booleanPreferencesKey("skills_auto_match")
         val GLASS_BLUR_ENABLED = booleanPreferencesKey("glass_blur_enabled")
         val GLASS_TRANSLUCENCY = floatPreferencesKey("glass_translucency")
+        val GITHUB_DIRECT_AGENT_ACCESS = booleanPreferencesKey("github_direct_agent_access")
     }
 
     val settings: Flow<AgentSettings> = context.agentSettingsDataStore.data.map { prefs ->
@@ -114,7 +116,8 @@ class SettingsStore(private val context: Context) {
             localContextMaxDocs = (prefs[Keys.LOCAL_CONTEXT_MAX_DOCS] ?: 5).coerceIn(1, 15),
             skillsAutoMatch = prefs[Keys.SKILLS_AUTO_MATCH] ?: false,
             glassBlurEnabled = prefs[Keys.GLASS_BLUR_ENABLED] ?: true,
-            glassTranslucency = (prefs[Keys.GLASS_TRANSLUCENCY] ?: 0.78f).coerceIn(0.45f, 0.96f)
+            glassTranslucency = (prefs[Keys.GLASS_TRANSLUCENCY] ?: 0.78f).coerceIn(0.45f, 0.96f),
+            githubDirectAgentAccess = prefs[Keys.GITHUB_DIRECT_AGENT_ACCESS] ?: true
         )
     }
 
@@ -198,6 +201,12 @@ class SettingsStore(private val context: Context) {
         context.agentSettingsDataStore.edit {
             it[Keys.GLASS_BLUR_ENABLED] = blurEnabled
             it[Keys.GLASS_TRANSLUCENCY] = translucency.coerceIn(0.45f, 0.96f)
+        }
+    }
+
+    suspend fun setGitHubDirectAgentAccess(enabled: Boolean) {
+        context.agentSettingsDataStore.edit {
+            it[Keys.GITHUB_DIRECT_AGENT_ACCESS] = enabled
         }
     }
 

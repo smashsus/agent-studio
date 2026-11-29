@@ -20,6 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 /**
  * Centralized Glassmorphism theme primitives:
@@ -50,7 +54,7 @@ data class GlassThemeConfig(
         val topHighlight = if (customBorderColor != null) {
             customBorderColor
         } else if (tokens.isDark) {
-            tokens.glassHighlightBorder.copy(alpha = 0.34f)
+            tokens.glassHighlightBorder.copy(alpha = if (tokens.hasAmbientOrbs) 0.34f else 0.55f)
         } else {
             Color.White.copy(alpha = 0.88f)
         }
@@ -83,27 +87,27 @@ val GlassShapes = Shapes(
 val GlassLightColorScheme: ColorScheme = lightColorScheme(
     primary = GlassLightPrimaryAccent,
     onPrimary = Color.White,
-    primaryContainer = GlassLightSurface2.copy(alpha = 0.86f),
+    primaryContainer = GlassLightSurface2,
     onPrimaryContainer = GlassLightPrimaryText,
     secondary = GlassLightSecondaryAccent,
     onSecondary = Color.White,
-    secondaryContainer = GlassLightSurface3.copy(alpha = 0.84f),
+    secondaryContainer = GlassLightSurface3,
     onSecondaryContainer = GlassLightPrimaryText,
     tertiary = SoftSuccess,
     onTertiary = Color.White,
     background = GlassLightBackground,
     onBackground = GlassLightPrimaryText,
-    surface = GlassLightSurface1.copy(alpha = 0.78f),
+    surface = GlassLightSurface1,
     onSurface = GlassLightPrimaryText,
-    surfaceVariant = GlassLightSurface2.copy(alpha = 0.74f),
+    surfaceVariant = GlassLightSurface2,
     onSurfaceVariant = GlassLightSecondaryText,
-    surfaceContainerLowest = GlassLightSurface1.copy(alpha = 0.86f),
-    surfaceContainerLow = GlassLightSurface1.copy(alpha = 0.80f),
-    surfaceContainer = GlassLightSurface2.copy(alpha = 0.76f),
-    surfaceContainerHigh = GlassLightSurface3.copy(alpha = 0.80f),
-    surfaceContainerHighest = GlassLightSurface3.copy(alpha = 0.88f),
-    outline = GlassLightBorder.copy(alpha = 0.80f),
-    outlineVariant = GlassLightBorder.copy(alpha = 0.45f),
+    surfaceContainerLowest = GlassLightSurface1,
+    surfaceContainerLow = GlassLightSurface1,
+    surfaceContainer = GlassLightSurface2,
+    surfaceContainerHigh = GlassLightSurface3,
+    surfaceContainerHighest = GlassLightSurface3,
+    outline = GlassLightBorder,
+    outlineVariant = GlassLightBorder,
     error = SoftError,
     onError = Color.White,
     errorContainer = GlassLightSurface2,
@@ -113,27 +117,27 @@ val GlassLightColorScheme: ColorScheme = lightColorScheme(
 val GlassDarkColorScheme: ColorScheme = darkColorScheme(
     primary = GlassDarkPrimaryAccent,
     onPrimary = Color(0xFF091224),
-    primaryContainer = GlassDarkSurface2.copy(alpha = 0.84f),
+    primaryContainer = GlassDarkSurface2,
     onPrimaryContainer = GlassDarkPrimaryText,
     secondary = GlassDarkSecondaryAccent,
-    onSecondary = Color(0xFF071B18),
-    secondaryContainer = GlassDarkSurface3.copy(alpha = 0.84f),
+    onSecondary = Color(0xFF091224),
+    secondaryContainer = GlassDarkSurface3,
     onSecondaryContainer = GlassDarkPrimaryText,
     tertiary = GlassDarkSuccess,
     onTertiary = Color(0xFF061E14),
     background = GlassDarkBackground,
     onBackground = GlassDarkPrimaryText,
-    surface = GlassDarkSurface1.copy(alpha = 0.78f),
+    surface = GlassDarkSurface1,
     onSurface = GlassDarkPrimaryText,
-    surfaceVariant = GlassDarkSurface2.copy(alpha = 0.72f),
+    surfaceVariant = GlassDarkSurface2,
     onSurfaceVariant = GlassDarkSecondaryText,
-    surfaceContainerLowest = GlassDarkSurface1.copy(alpha = 0.84f),
-    surfaceContainerLow = GlassDarkSurface1.copy(alpha = 0.78f),
-    surfaceContainer = GlassDarkSurface2.copy(alpha = 0.74f),
-    surfaceContainerHigh = GlassDarkSurface3.copy(alpha = 0.78f),
-    surfaceContainerHighest = GlassDarkSurface3.copy(alpha = 0.86f),
-    outline = GlassDarkBorder.copy(alpha = 0.80f),
-    outlineVariant = GlassDarkBorder.copy(alpha = 0.45f),
+    surfaceContainerLowest = GlassDarkSurface1,
+    surfaceContainerLow = GlassDarkSurface1,
+    surfaceContainer = GlassDarkSurface2,
+    surfaceContainerHigh = GlassDarkSurface3,
+    surfaceContainerHighest = GlassDarkSurface3,
+    outline = GlassDarkBorder,
+    outlineVariant = GlassDarkBorder,
     error = GlassDarkError,
     onError = Color(0xFF280808),
     errorContainer = GlassDarkSurface2,
@@ -141,33 +145,31 @@ val GlassDarkColorScheme: ColorScheme = darkColorScheme(
 )
 
 fun glassColorSchemeFor(tokens: SwissTokens): ColorScheme {
-    val surfaceAlpha = tokens.glassTranslucency.coerceIn(0.48f, 0.96f)
-    val elevatedAlpha = (surfaceAlpha - 0.06f).coerceIn(0.42f, 0.94f)
     return if (tokens.isDark) {
         darkColorScheme(
             primary = tokens.primaryAccent,
-            onPrimary = Color(0xFF091224),
-            primaryContainer = tokens.surface2.copy(alpha = elevatedAlpha),
+            onPrimary = tokens.onPrimaryAccent,
+            primaryContainer = tokens.surface2,
             onPrimaryContainer = tokens.primaryText,
             secondary = tokens.secondaryAccent,
-            onSecondary = Color(0xFF071B18),
-            secondaryContainer = tokens.surface3.copy(alpha = elevatedAlpha),
+            onSecondary = tokens.onPrimaryAccent,
+            secondaryContainer = tokens.surface3,
             onSecondaryContainer = tokens.primaryText,
             tertiary = tokens.success,
             onTertiary = Color(0xFF061E14),
             background = tokens.background,
             onBackground = tokens.primaryText,
-            surface = tokens.surface1.copy(alpha = surfaceAlpha),
+            surface = tokens.surface1,
             onSurface = tokens.primaryText,
-            surfaceVariant = tokens.surface2.copy(alpha = elevatedAlpha),
+            surfaceVariant = tokens.surface2,
             onSurfaceVariant = tokens.secondaryText,
-            surfaceContainerLowest = tokens.surface1.copy(alpha = surfaceAlpha),
-            surfaceContainerLow = tokens.surface1.copy(alpha = surfaceAlpha),
-            surfaceContainer = tokens.surface2.copy(alpha = elevatedAlpha),
-            surfaceContainerHigh = tokens.surface3.copy(alpha = surfaceAlpha),
+            surfaceContainerLowest = tokens.surface1,
+            surfaceContainerLow = tokens.surface1,
+            surfaceContainer = tokens.surface2,
+            surfaceContainerHigh = tokens.surface3,
             surfaceContainerHighest = tokens.surface3,
-            outline = tokens.border.copy(alpha = 0.78f),
-            outlineVariant = tokens.border.copy(alpha = 0.45f),
+            outline = tokens.border,
+            outlineVariant = tokens.border,
             error = tokens.error,
             onError = Color(0xFF280808),
             errorContainer = tokens.surface2,
@@ -177,27 +179,27 @@ fun glassColorSchemeFor(tokens: SwissTokens): ColorScheme {
         lightColorScheme(
             primary = tokens.primaryAccent,
             onPrimary = Color.White,
-            primaryContainer = tokens.surface2.copy(alpha = elevatedAlpha),
+            primaryContainer = tokens.surface2,
             onPrimaryContainer = tokens.primaryText,
             secondary = tokens.secondaryAccent,
             onSecondary = Color.White,
-            secondaryContainer = tokens.surface3.copy(alpha = elevatedAlpha),
+            secondaryContainer = tokens.surface3,
             onSecondaryContainer = tokens.primaryText,
             tertiary = tokens.success,
             onTertiary = Color.White,
             background = tokens.background,
             onBackground = tokens.primaryText,
-            surface = tokens.surface1.copy(alpha = surfaceAlpha),
+            surface = tokens.surface1,
             onSurface = tokens.primaryText,
-            surfaceVariant = tokens.surface2.copy(alpha = elevatedAlpha),
+            surfaceVariant = tokens.surface2,
             onSurfaceVariant = tokens.secondaryText,
-            surfaceContainerLowest = tokens.surface1.copy(alpha = surfaceAlpha),
-            surfaceContainerLow = tokens.surface1.copy(alpha = surfaceAlpha),
-            surfaceContainer = tokens.surface2.copy(alpha = elevatedAlpha),
-            surfaceContainerHigh = tokens.surface3.copy(alpha = surfaceAlpha),
+            surfaceContainerLowest = tokens.surface1,
+            surfaceContainerLow = tokens.surface1,
+            surfaceContainer = tokens.surface2,
+            surfaceContainerHigh = tokens.surface3,
             surfaceContainerHighest = tokens.surface3,
-            outline = tokens.border.copy(alpha = 0.78f),
-            outlineVariant = tokens.border.copy(alpha = 0.45f),
+            outline = tokens.border,
+            outlineVariant = tokens.border,
             error = tokens.error,
             onError = Color.White,
             errorContainer = tokens.surface2,
@@ -208,6 +210,8 @@ fun glassColorSchemeFor(tokens: SwissTokens): ColorScheme {
 
 val LocalGlassConfig = staticCompositionLocalOf { GlassThemeConfig() }
 
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+
 /**
  * Applies soft Gaussian blur cleanly to decorative/ambient backdrop layers without blurring foreground text.
  */
@@ -215,6 +219,36 @@ fun Modifier.glassBlurLayer(
     enabled: Boolean,
     radius: Dp = 64.dp
 ): Modifier = if (enabled && radius > 0.dp) this.blur(radius) else this
+
+/**
+ * Applies real RenderEffect backdrop blur (via Haze on Android 12+, clean translucent fallback on API 24-30)
+ * selectively to floating chrome such as top bars, bottom dock, chat composer, and navigation drawer sheet.
+ */
+@Composable
+fun Modifier.glassChromeBlur(
+    hazeState: HazeState? = LocalHazeState.current,
+    useSurface2: Boolean = false,
+    fallbackAlphaOverride: Float? = null
+): Modifier {
+    val tokens = LocalSwissTokens.current
+    val glassConfig = LocalGlassConfig.current
+    val baseColor = if (useSurface2) tokens.surface2 else tokens.surface1
+    val tintAlpha = fallbackAlphaOverride ?: tokens.glassSurface(useSurface2 = useSurface2).alpha
+
+    return if (tokens.glassBlurEnabled && glassConfig.blurEnabled && hazeState != null) {
+        this.hazeEffect(
+            state = hazeState,
+            style = HazeStyle(
+                backgroundColor = baseColor,
+                tint = HazeTint(color = baseColor.copy(alpha = (tintAlpha - 0.14f).coerceIn(0.36f, 0.88f))),
+                blurRadius = glassConfig.surfaceBlurRadius,
+                noiseFactor = if (tokens.isDark) 0.03f else 0.015f
+            )
+        )
+    } else {
+        this.background(baseColor.copy(alpha = tintAlpha))
+    }
+}
 
 /**
  * Applies consistent frosted glass translucent fill, luminous edge highlight border, and clipping.
@@ -249,8 +283,8 @@ fun GlassTheme(
     content: @Composable () -> Unit
 ) {
     val clampedTranslucency = glassTranslucency.coerceIn(0.45f, 0.96f)
-    val mode = if (darkTheme) ThemeMode.GLASS_DARK else ThemeMode.GLASS_LIGHT
-    val tokens = tokensForTheme(mode).copy(
+    val mode = if (darkTheme) ThemeMode.DARK else ThemeMode.LIGHT
+    val tokens = tokensForTheme(mode, systemIsDark = darkTheme).copy(
         glassBlurEnabled = glassBlurEnabled,
         glassTranslucency = clampedTranslucency
     )
@@ -259,13 +293,7 @@ fun GlassTheme(
         translucency = clampedTranslucency,
         isDark = darkTheme
     )
-    val colorScheme = if (darkTheme && clampedTranslucency == 0.78f) {
-        GlassDarkColorScheme
-    } else if (!darkTheme && clampedTranslucency == 0.78f) {
-        GlassLightColorScheme
-    } else {
-        glassColorSchemeFor(tokens)
-    }
+    val colorScheme = if (darkTheme) GlassDarkColorScheme else GlassLightColorScheme
 
     CompositionLocalProvider(
         LocalSwissTokens provides tokens,

@@ -271,7 +271,15 @@ class AgentProfileStore(context: Context) {
                     "read_document",
                     "list_workspace_files",
                     "generate_html_app",
-                    "save_memory"
+                    "save_memory",
+                    "github_list_repos",
+                    "github_list_files",
+                    "github_read_file",
+                    "github_pull_repo",
+                    "github_push_commit",
+                    "github_create_branch",
+                    "github_create_pull_request",
+                    "github_repo_activity"
                 ),
                 isBuiltIn = true,
                 isInstalled = true

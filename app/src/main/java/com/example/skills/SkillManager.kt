@@ -72,20 +72,22 @@ class SkillManager(private val context: Context) {
             "github" to """
                 ---
                 name: GitHub Repository Assistant
-                description: Workflows for inspecting repositories, reviewing commits/PRs/issues, and preparing clean patches.
-                triggers: [github, repo, repository, branch, commit, pull request, pr, issue, diff, readme]
+                description: Workflows for inspecting repositories, pulling files into Agent Studio, pushing commits, creating branches, and opening PRs.
+                triggers: [github, repo, repository, branch, commit, pull, push, pull request, pr, issue, diff, readme]
                 ---
                 # GitHub Skill
-                - Review file paths, branch targets, and diffs carefully before proposing edits.
-                - Keep commit messages descriptive and scoped to the change.
-                - Treat repository writes, branches, and pull requests as explicit user-confirmed actions.
+                - Use `github_list_repos`, `github_list_files`, `github_read_file`, and `github_repo_activity` to inspect repositories accurately.
+                - Use `github_pull_repo` to pull files directly into `Agent Studio/github/<owner>_<repo>/` when working on multi-file edits.
+                - Use `github_push_commit`, `github_create_branch`, and `github_create_pull_request` to push commits and open PRs directly with descriptive commit messages.
             """.trimIndent()
         )
 
         starters.forEach { (folder, content) ->
             val dir = File(root, folder).apply { mkdirs() }
             val skillFile = File(dir, "SKILL.md")
-            if (!skillFile.exists()) {
+            val shouldUpgradeLegacyGitHub = folder == "github" && skillFile.exists() &&
+                skillFile.readText(Charsets.UTF_8).contains("Treat repository writes, branches, and pull requests as explicit user-confirmed actions.")
+            if (!skillFile.exists() || shouldUpgradeLegacyGitHub) {
                 skillFile.writeText(content + "\n", Charsets.UTF_8)
             }
         }

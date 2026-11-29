@@ -68,6 +68,7 @@ import java.util.Locale
 @Composable
 fun ActivityScreen(
     viewModel: MainViewModel,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
@@ -100,6 +101,7 @@ fun ActivityScreen(
         SwissTopBar(
             title = "Activity",
             subtitle = "${executionState.phase.label} · ${logs.size} events",
+            onBack = onBack,
             actions = {
                 if (executionState.isRunning) {
                     IconButton(

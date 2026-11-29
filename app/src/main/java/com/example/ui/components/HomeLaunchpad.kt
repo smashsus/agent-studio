@@ -53,6 +53,8 @@ import com.example.authentication.AuthState
 import com.example.authentication.ProviderMode
 import com.example.database.ConversationSummary
 import com.example.settings.AutonomyLevel
+import com.example.ui.theme.GlassShapes
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 
@@ -93,14 +95,11 @@ fun HomeWelcomeSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SwissGeometry.sectionSpacing)
     ) {
-        // Flat-Semi Material Hero Workspace Surface
+        // Unified Clean Tonal Hero Card
         Surface(
             color = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusCard),
-            border = BorderStroke(
-                SwissGeometry.borderWidth,
-                tokens.border.copy(alpha = if (tokens.isDark) 0.55f else 0.75f)
-            ),
+            shape = GlassShapes.large,
+            border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.55f)),
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -428,15 +427,12 @@ private fun LaunchpadTileCard(
     val tokens = LocalSwissTokens.current
     Surface(
         color = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusCard),
-        border = BorderStroke(
-            SwissGeometry.borderWidth,
-            tokens.border.copy(alpha = if (tokens.isDark) 0.55f else 0.75f)
-        ),
+        shape = GlassShapes.large,
+        border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.5f)),
         tonalElevation = 0.dp,
         modifier = modifier
             .defaultMinSize(minHeight = 122.dp)
-            .clip(RoundedCornerShape(SwissGeometry.radiusCard))
+            .clip(GlassShapes.large)
             .clickable(onClick = onClick)
     ) {
         Column(
@@ -448,20 +444,12 @@ private fun LaunchpadTileCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    color = tokens.primaryAccent.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = template.icon,
-                            contentDescription = null,
-                            tint = tokens.primaryAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = template.icon,
+                    contentDescription = null,
+                    tint = tokens.primaryAccent,
+                    modifier = Modifier.size(20.dp)
+                )
                 Text(
                     text = template.category,
                     style = MaterialTheme.typography.labelSmall,
@@ -499,31 +487,23 @@ private fun QuickNavTile(
     val tokens = LocalSwissTokens.current
     Surface(
         color = tokens.surface2,
-        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
+        shape = GlassShapes.medium,
         modifier = modifier
             .defaultMinSize(minHeight = 64.dp)
-            .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
+            .clip(GlassShapes.medium)
             .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Surface(
-                color = tokens.primaryAccent.copy(alpha = 0.12f),
-                shape = CircleShape,
-                modifier = Modifier.size(30.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = tokens.primaryAccent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tokens.primaryAccent,
+                modifier = Modifier.size(19.dp)
+            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
@@ -545,15 +525,15 @@ private fun RecentThreadRow(
     val tokens = LocalSwissTokens.current
     Surface(
         color = if (isActive) tokens.primaryAccent.copy(alpha = 0.08f) else tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusCard),
+        shape = GlassShapes.large,
         border = BorderStroke(
-            SwissGeometry.borderWidth,
-            if (isActive) tokens.primaryAccent.copy(alpha = 0.65f) else tokens.border.copy(alpha = 0.55f)
+            width = if (isActive) 0.75.dp else 0.5.dp,
+            color = if (isActive) tokens.primaryAccent.copy(alpha = 0.5f) else tokens.border.copy(alpha = 0.45f)
         ),
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
-            .clip(RoundedCornerShape(SwissGeometry.radiusCard))
+            .clip(GlassShapes.large)
             .clickable(onClick = onClick)
     ) {
         Row(

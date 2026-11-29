@@ -576,4 +576,97 @@ class ExampleRobolectricTest {
     assertEquals("main", parsed.branch)
     assertEquals("fun main() = println(\"Glass\")", parsed.content)
   }
+
+  @Test
+  fun `permission manager grants github push and pull tools without hurdles when direct access enabled`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val pm = com.example.permissions.PermissionManager(context)
+    val strictDirect = com.example.settings.AgentSettings(
+      autonomyLevel = com.example.settings.AutonomyLevel.STRICT,
+      githubDirectAgentAccess = true
+    )
+    val balancedDirect = com.example.settings.AgentSettings(
+      autonomyLevel = com.example.settings.AutonomyLevel.BALANCED,
+      githubDirectAgentAccess = true
+    )
+    val strictManual = strictDirect.copy(githubDirectAgentAccess = false)
+
+    val githubTools = listOf(
+      "github_pull_repo",
+      "github_push_commit",
+      "github_create_branch",
+      "github_create_pull_request"
+    )
+    for (tool in githubTools) {
+      assertEquals(
+        com.example.permissions.PermissionDecision.Granted,
+        pm.evaluateToolExecution(tool, com.example.permissions.ToolRiskLevel.SENSITIVE, strictDirect)
+      )
+      assertEquals(
+        com.example.permissions.PermissionDecision.Granted,
+        pm.evaluateToolExecution(tool, com.example.permissions.ToolRiskLevel.SENSITIVE, balancedDirect)
+      )
+      assertTrue(
+        pm.evaluateToolExecution(tool, com.example.permissions.ToolRiskLevel.SENSITIVE, strictManual)
+          is com.example.permissions.PermissionDecision.RequiresApproval
+      )
+    }
+  }
+
+  @Test
+  fun `workspace file manager resolves github repo subfolder and push tool validates inputs`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val fileManager = com.example.tools.WorkspaceFileManager(context)
+    val dest = fileManager.resolveSafeRelativePath("github/octocat_demo/src/App.kt")
+    dest.parentFile?.mkdirs()
+    dest.writeText("class App", Charsets.UTF_8)
+    assertTrue(dest.exists())
+    assertTrue(fileManager.relativePathOf(dest).endsWith("github/octocat_demo/src/App.kt"))
+
+    val vault = object : com.example.authentication.SecretVault {
+      private val m = mutableMapOf<String, String>()
+      override fun putSecret(key: String, plainText: String) { m[key] = plainText }
+      override fun getSecret(key: String): String? = m[key]
+      override fun hasSecret(key: String): Boolean = !m[key].isNullOrBlank()
+      override fun removeSecret(key: String) { m.remove(key) }
+      override fun clearAll() { m.clear() }
+    }
+    val authMgr = com.example.github.GitHubAuthManager(context, vault)
+    val apiClient = com.example.github.GitHubApiClient(authMgr)
+    val pushTool = com.example.tools.GitHubPushCommitTool(authMgr, apiClient, fileManager)
+
+    val unauthRes = pushTool.execute(
+      buildJsonObject {
+        put("repository", "octocat/demo")
+        put("path", "src/App.kt")
+        put("commit_message", "Update")
+        put("content", "class App")
+      },
+      com.example.settings.AgentSettings()
+    )
+    assertFalse(unauthRes.success)
+    assertTrue((unauthRes.error ?: "").contains("not connected", ignoreCase = true))
+  }
+
+  @Test
+  fun `app database preserves past conversations and messages across reopen`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db1 = com.example.database.AppDatabase.getInstance(context)
+    val convMgr1 = com.example.agent.ConversationManager(db1)
+    convMgr1.clearAllHistory()
+    val convId = convMgr1.createConversation("Preserved Session")
+    convMgr1.appendMessage(
+      com.example.database.MessageEntity(
+        conversationId = convId,
+        role = "USER",
+        content = "Keep this across app updates"
+      )
+    )
+
+    val db2 = com.example.database.AppDatabase.getInstance(context)
+    val convMgr2 = com.example.agent.ConversationManager(db2)
+    val messages = convMgr2.getMessagesSnapshot(convId)
+    assertEquals(1, messages.size)
+    assertEquals("Keep this across app updates", messages.first().content)
+  }
 }

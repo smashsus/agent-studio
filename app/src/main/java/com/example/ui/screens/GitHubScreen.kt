@@ -5,28 +5,17 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -37,59 +26,42 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Duotone
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.duotone.Code
-import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.ArrowSquareOut
 import com.adamglin.phosphoricons.regular.ArrowsClockwise
-import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.CheckCircle
-import com.adamglin.phosphoricons.regular.FileCode
-import com.adamglin.phosphoricons.regular.FileText
-import com.adamglin.phosphoricons.regular.Folder
 import com.adamglin.phosphoricons.regular.Key
-import com.adamglin.phosphoricons.regular.LockSimple
-import com.adamglin.phosphoricons.regular.Paperclip
-import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.PlugsConnected
-import com.adamglin.phosphoricons.regular.Plus
-import com.adamglin.phosphoricons.regular.ShareNetwork
 import com.adamglin.phosphoricons.regular.ShieldCheck
 import com.adamglin.phosphoricons.regular.SignOut
-import com.adamglin.phosphoricons.regular.X
 import com.example.github.GitHubAuthState
 import com.example.github.PendingGitHubWriteAction
 import com.example.ui.MainViewModel
-import com.example.ui.components.SwissBadge
-import com.example.ui.components.SwissDivider
-import com.example.ui.components.SwissEmptyState
+import com.example.ui.components.GitHubRepositoryBrowser
 import com.example.ui.components.SwissOutlinedButton
 import com.example.ui.components.SwissPrimaryButton
-import com.example.ui.components.SwissSearchField
-import com.example.ui.components.SwissSectionHeader
 import com.example.ui.components.SwissSurfaceCard
 import com.example.ui.components.SwissTopBar
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 @Composable
 fun GitHubScreen(
@@ -112,12 +84,11 @@ fun GitHubScreen(
     val pullRequests by viewModel.gitHubPullRequests.collectAsStateWithLifecycle()
     val codeHits by viewModel.gitHubCodeSearchHits.collectAsStateWithLifecycle()
     val isLoading by viewModel.gitHubIsLoading.collectAsStateWithLifecycle()
+    val contextAttachments by viewModel.gitHubContextAttachments.collectAsStateWithLifecycle()
     val pendingWrite by viewModel.pendingGitHubWrite.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
 
-    var repoSearchQuery by rememberSaveable { mutableStateOf("") }
-    var codeSearchQuery by rememberSaveable { mutableStateOf("") }
-    var activeRepoTab by rememberSaveable { mutableIntStateOf(0) }
-    var branchMenuExpanded by remember { mutableStateOf(false) }
+    val hazeState = remember { HazeState() }
 
     // Write dialogs state
     var showCreateFileDialog by remember { mutableStateOf(false) }
@@ -139,6 +110,7 @@ fun GitHubScreen(
                 is GitHubAuthState.DeviceFlowPending -> "OAuth Device Flow pending"
                 GitHubAuthState.SignedOut -> "Connect with Keystore-encrypted token or OAuth"
             },
+            hazeState = hazeState,
             actions = {
                 if (authState is GitHubAuthState.Authenticated) {
                     IconButton(onClick = { viewModel.loadGitHubRepos() }) {
@@ -185,600 +157,55 @@ fun GitHubScreen(
                         }
                     },
                     onPollDeviceFlow = { viewModel.pollGitHubDeviceFlow() },
-                    onCopyCode = { code -> viewModel.copyToClipboard("GitHub Device Code", code) }
+                    onCopyCode = { code -> viewModel.copyToClipboard("GitHub Device Code", code) },
+                    modifier = Modifier.hazeSource(state = hazeState)
                 )
             }
 
             is GitHubAuthState.Authenticated -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("github_authenticated_list"),
-                    contentPadding = PaddingValues(SwissGeometry.screenPadding),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    if (selectedRepo == null) {
-                        item {
-                            SwissSurfaceCard(useSurface2 = true) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            PhosphorIcons.Regular.LockSimple,
-                                            contentDescription = null,
-                                            tint = tokens.success,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Column {
-                                            Text(
-                                                "${auth.displayName} (@${auth.login})",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = tokens.primaryText
-                                            )
-                                            Text(
-                                                "Scopes: ${auth.scopeSummary} · Stored in Android Keystore",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = tokens.secondaryText
-                                            )
-                                        }
-                                    }
-                                    SwissBadge(text = "Encrypted", textColor = tokens.success)
-                                }
-                            }
-                        }
-
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                SwissSearchField(
-                                    query = repoSearchQuery,
-                                    onQueryChange = { repoSearchQuery = it },
-                                    placeholder = "Search GitHub repositories...",
-                                    modifier = Modifier.weight(1f)
-                                )
-                                SwissPrimaryButton(
-                                    text = "Find",
-                                    onClick = { viewModel.searchGitHubRepos(repoSearchQuery) }
-                                )
-                            }
-                        }
-
-                        item {
-                            SwissSectionHeader(
-                                title = "Repositories",
-                                trailingText = "${repos.size} loaded"
-                            )
-                        }
-
-                        if (repos.isEmpty()) {
-                            item {
-                                SwissEmptyState(
-                                    icon = PhosphorIcons.Duotone.Code,
-                                    title = "No repositories loaded",
-                                    description = "Tap refresh or search for a repository by name."
-                                )
-                            }
-                        } else {
-                            items(repos, key = { it.id }) { repo ->
-                                SwissSurfaceCard(
-                                    modifier = Modifier.clickable { viewModel.selectGitHubRepo(repo) }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = repo.fullName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = tokens.primaryText,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        SwissBadge(
-                                            text = if (repo.isPrivate) "Private" else "Public",
-                                            textColor = if (repo.isPrivate) tokens.warning else tokens.primaryAccent
-                                        )
-                                    }
-                                    if (repo.description.isNotBlank()) {
-                                        Text(
-                                            text = repo.description,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = tokens.secondaryText,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Text(
-                                        text = "Branch: ${repo.defaultBranch} · ★ ${repo.starsCount} · Issues: ${repo.openIssuesCount} · Updated ${repo.updatedAt}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                        color = tokens.mutedText
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        val repo = selectedRepo!!
-                        // Selected Repo Header + Branch Selector
-                        item {
-                            SwissSurfaceCard(useSurface2 = true) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        IconButton(onClick = {
-                                            viewModel.clearSelectedGitHubRepo()
-                                        }) {
-                                            Icon(
-                                                PhosphorIcons.Regular.ArrowLeft,
-                                                contentDescription = "Back to repositories",
-                                                tint = tokens.primaryText
-                                            )
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = repo.fullName,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = tokens.primaryText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = "★ ${repo.starsCount} · ${repo.openIssuesCount} open issues",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = tokens.secondaryText
-                                            )
-                                        }
-                                    }
-
-                                    Box {
-                                        Surface(
-                                            color = tokens.primaryAccent.copy(alpha = 0.14f),
-                                            shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f)),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { branchMenuExpanded = true }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Text(
-                                                    text = selectedBranch,
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                                    color = tokens.primaryAccent
-                                                )
-                                                Icon(
-                                                    PhosphorIcons.Regular.CaretDown,
-                                                    contentDescription = "Select branch",
-                                                    tint = tokens.primaryAccent,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                            }
-                                        }
-                                        DropdownMenu(
-                                            expanded = branchMenuExpanded,
-                                            onDismissRequest = { branchMenuExpanded = false }
-                                        ) {
-                                            branches.forEach { br ->
-                                                DropdownMenuItem(
-                                                    text = { Text(br.name) },
-                                                    onClick = {
-                                                        branchMenuExpanded = false
-                                                        viewModel.selectGitHubBranch(br.name)
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Repo picker quick switcher
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    listOf("Files", "README", "Commits", "Issues & PRs").forEachIndexed { idx, label ->
-                                        FilterChip(
-                                            selected = activeRepoTab == idx,
-                                            onClick = { activeRepoTab = idx },
-                                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                                            shape = RoundedCornerShape(10.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Repo switcher strip
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                repos.take(8).forEach { r ->
-                                    FilterChip(
-                                        selected = r.id == repo.id,
-                                        onClick = { viewModel.selectGitHubRepo(r) },
-                                        label = { Text(r.name, style = MaterialTheme.typography.labelSmall) },
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        when (activeRepoTab) {
-                            // 0. Files + Code Search + Viewer/Editor
-                            0 -> {
-                                item {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        SwissSearchField(
-                                            query = codeSearchQuery,
-                                            onQueryChange = { codeSearchQuery = it },
-                                            placeholder = "Search code in ${repo.name}...",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        SwissOutlinedButton(
-                                            text = "Search",
-                                            onClick = { viewModel.searchGitHubCode(codeSearchQuery) }
-                                        )
-                                    }
-                                }
-
-                                if (codeHits.isNotEmpty()) {
-                                    item {
-                                        SwissSectionHeader(title = "Code Search Results", trailingText = "${codeHits.size}")
-                                    }
-                                    items(codeHits, key = { it.path }) { hit ->
-                                        SwissSurfaceCard(
-                                            modifier = Modifier.clickable { viewModel.openGitHubFile(hit.path) }
-                                        ) {
-                                            Text(hit.name, style = MaterialTheme.typography.titleSmall, color = tokens.primaryText)
-                                            Text(
-                                                hit.path,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                                color = tokens.primaryAccent
-                                            )
-                                        }
-                                    }
-                                }
-
-                                val openedFile = fileContent
-                                if (openedFile != null) {
-                                    item {
-                                        SwissSurfaceCard(borderColor = tokens.primaryAccent.copy(alpha = 0.5f)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(openedFile.path, style = MaterialTheme.typography.titleSmall, color = tokens.primaryText)
-                                                    Text(
-                                                        "Read-Only Preview · ${openedFile.sizeBytes} bytes · sha ${openedFile.sha.take(7)}",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                                        color = tokens.mutedText
-                                                    )
-                                                }
-                                                IconButton(onClick = { viewModel.closeGitHubFile() }) {
-                                                    Icon(PhosphorIcons.Regular.X, contentDescription = "Close file", tint = tokens.secondaryText)
-                                                }
-                                            }
-                                            Surface(
-                                                color = tokens.glassSurface(useSurface2 = true),
-                                                shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                                                border = BorderStroke(0.75.dp, tokens.glassBorder()),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = openedFile.content.take(12_000),
-                                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
-                                                    color = tokens.primaryText,
-                                                    modifier = Modifier.padding(12.dp)
-                                                )
-                                            }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                SwissOutlinedButton(
-                                                    text = "Attach to Chat",
-                                                    icon = PhosphorIcons.Regular.Paperclip,
-                                                    onClick = { viewModel.attachGitHubFileToChat(openedFile) },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                SwissPrimaryButton(
-                                                    text = "Edit & Commit",
-                                                    icon = PhosphorIcons.Regular.PencilSimple,
-                                                    onClick = {
-                                                        remoteEditContent = openedFile.content
-                                                        remoteCommitMessage = "Update ${openedFile.name}"
-                                                        editingRemoteFile = true
-                                                    },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    item {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                if (currentPath.isNotBlank()) {
-                                                    SwissOutlinedButton(
-                                                        text = "Up",
-                                                        icon = PhosphorIcons.Regular.ArrowLeft,
-                                                        onClick = { viewModel.navigateGitHubUp() }
-                                                    )
-                                                }
-                                                Text(
-                                                    text = "/${currentPath}",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
-                                                    color = tokens.secondaryText,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            SwissOutlinedButton(
-                                                text = "New File",
-                                                icon = PhosphorIcons.Regular.Plus,
-                                                onClick = { showCreateFileDialog = true }
-                                            )
-                                        }
-                                    }
-
-                                    items(entries, key = { it.path }) { entry ->
-                                        SwissSurfaceCard(
-                                            modifier = Modifier.clickable {
-                                                if (entry.isDirectory) viewModel.navigateGitHubPath(entry.path)
-                                                else viewModel.openGitHubFile(entry.path)
-                                            }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                    modifier = Modifier.weight(1f)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = if (entry.isDirectory) PhosphorIcons.Regular.Folder else PhosphorIcons.Regular.FileCode,
-                                                        contentDescription = null,
-                                                        tint = if (entry.isDirectory) tokens.primaryAccent else tokens.secondaryAccent,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Text(
-                                                        text = entry.name,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        color = tokens.primaryText
-                                                    )
-                                                }
-                                                SwissBadge(
-                                                    text = if (entry.isDirectory) "Dir" else "${entry.sizeBytes} B",
-                                                    textColor = tokens.mutedText
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // 1. README
-                            1 -> {
-                                val rm = readme
-                                item {
-                                    if (rm == null) {
-                                        SwissEmptyState(
-                                            icon = PhosphorIcons.Regular.FileText,
-                                            title = "No README found",
-                                            description = "This branch does not contain a README file."
-                                        )
-                                    } else {
-                                        SwissSurfaceCard {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(rm.name, style = MaterialTheme.typography.titleMedium, color = tokens.primaryText)
-                                                SwissOutlinedButton(
-                                                    text = "Attach to Chat",
-                                                    icon = PhosphorIcons.Regular.Paperclip,
-                                                    onClick = { viewModel.attachGitHubFileToChat(rm) }
-                                                )
-                                            }
-                                            SwissDivider()
-                                            Text(
-                                                text = rm.content,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.secondaryText
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // 2. Commits
-                            2 -> {
-                                item {
-                                    SwissSectionHeader(title = "Recent Commits ($selectedBranch)", trailingText = "${commits.size}")
-                                }
-                                items(commits, key = { it.sha }) { c ->
-                                    SwissSurfaceCard {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = c.message,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = tokens.primaryText,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            SwissBadge(text = c.shortSha, textColor = tokens.primaryAccent)
-                                        }
-                                        Text(
-                                            text = "${c.authorName} · ${c.date}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = tokens.mutedText
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 3. Issues & Pull Requests + Branch/PR Creation
-                            3 -> {
-                                item {
-                                    SwissSurfaceCard(useSurface2 = true) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                PhosphorIcons.Regular.ShieldCheck,
-                                                contentDescription = null,
-                                                tint = tokens.warning,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                "Write Operations (Confirmation Required)",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = tokens.primaryText
-                                            )
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            SwissOutlinedButton(
-                                                text = "New Branch",
-                                                icon = PhosphorIcons.Regular.Plus,
-                                                onClick = { showCreateBranchDialog = true },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            SwissPrimaryButton(
-                                                text = "Open PR",
-                                                icon = PhosphorIcons.Regular.ShareNetwork,
-                                                onClick = { showCreatePrDialog = true },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                item {
-                                    SwissSectionHeader(title = "Open Pull Requests", trailingText = "${pullRequests.size}")
-                                }
-                                if (pullRequests.isEmpty()) {
-                                    item {
-                                        Text("No open pull requests.", style = MaterialTheme.typography.bodySmall, color = tokens.mutedText)
-                                    }
-                                } else {
-                                    items(pullRequests, key = { "pr_${it.number}" }) { pr ->
-                                        SwissSurfaceCard {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    "#${pr.number} ${pr.title}",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    color = tokens.primaryText,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                SwissBadge(text = pr.state, textColor = tokens.success)
-                                            }
-                                            Text(
-                                                "${pr.headBranch} -> ${pr.baseBranch} · @${pr.author} · ${pr.updatedAt}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                                color = tokens.mutedText
-                                            )
-                                        }
-                                    }
-                                }
-
-                                item {
-                                    SwissSectionHeader(title = "Open Issues", trailingText = "${issues.size}")
-                                }
-                                if (issues.isEmpty()) {
-                                    item {
-                                        Text("No open issues.", style = MaterialTheme.typography.bodySmall, color = tokens.mutedText)
-                                    }
-                                } else {
-                                    items(issues, key = { "iss_${it.number}" }) { issue ->
-                                        SwissSurfaceCard {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    "#${issue.number} ${issue.title}",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    color = tokens.primaryText,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                SwissBadge(text = issue.state, textColor = tokens.primaryAccent)
-                                            }
-                                            Text(
-                                                "@${issue.author} · ${issue.updatedAt}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = tokens.mutedText
-                                            )
-                                            if (issue.bodyPreview.isNotBlank()) {
-                                                Text(
-                                                    issue.bodyPreview,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = tokens.secondaryText,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                GitHubRepositoryBrowser(
+                    auth = auth,
+                    repos = repos,
+                    selectedRepo = selectedRepo,
+                    branches = branches,
+                    selectedBranch = selectedBranch,
+                    entries = entries,
+                    currentPath = currentPath,
+                    fileContent = fileContent,
+                    readme = readme,
+                    commits = commits,
+                    issues = issues,
+                    pullRequests = pullRequests,
+                    codeHits = codeHits,
+                    contextAttachments = contextAttachments,
+                    directAgentAccess = settings.githubDirectAgentAccess,
+                    isLoading = isLoading,
+                    onToggleDirectAgentAccess = { viewModel.setGitHubDirectAgentAccess(it) },
+                    onSearchRepos = { viewModel.searchGitHubRepos(it) },
+                    onSelectRepo = { viewModel.selectGitHubRepo(it) },
+                    onClearSelectedRepo = { viewModel.clearSelectedGitHubRepo() },
+                    onSelectBranch = { viewModel.selectGitHubBranch(it) },
+                    onNavigatePath = { viewModel.navigateGitHubPath(it) },
+                    onNavigateUp = { viewModel.navigateGitHubUp() },
+                    onOpenFile = { viewModel.openGitHubFile(it) },
+                    onCloseFile = { viewModel.closeGitHubFile() },
+                    onSearchCode = { viewModel.searchGitHubCode(it) },
+                    onToggleFileContext = { viewModel.toggleGitHubFileInContext(it) },
+                    onAttachOpenedFileToContext = { viewModel.attachGitHubFileToChat(it) },
+                    onRemoveContextFile = { repoFull, path -> viewModel.removeGitHubContextFile(repoFull, path) },
+                    onClearAllContextFiles = { viewModel.clearGitHubAttachment() },
+                    onUseContextInChat = { viewModel.openChatWithGitHubContext() },
+                    onPullRepoToWorkspace = { viewModel.pullSelectedGitHubRepoToWorkspace() },
+                    onOpenCreateFileDialog = { showCreateFileDialog = true },
+                    onOpenEditFileDialog = { opened ->
+                        remoteEditContent = opened.content
+                        remoteCommitMessage = "Update ${opened.name}"
+                        editingRemoteFile = true
+                    },
+                    onOpenCreateBranchDialog = { showCreateBranchDialog = true },
+                    onOpenCreatePrDialog = { showCreatePrDialog = true },
+                    modifier = Modifier.hazeSource(state = hazeState)
+                )
             }
         }
     }
@@ -1086,7 +513,8 @@ private fun GitHubSignInView(
     onStartDeviceFlow: (String, Boolean) -> Unit,
     onOpenVerificationUri: (String) -> Unit,
     onPollDeviceFlow: () -> Unit,
-    onCopyCode: (String) -> Unit
+    onCopyCode: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
     var tokenInput by remember { mutableStateOf("") }
@@ -1094,7 +522,7 @@ private fun GitHubSignInView(
     var requestWriteScope by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(SwissGeometry.screenPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,10 +57,13 @@ import com.adamglin.phosphoricons.regular.Paperclip
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.X
 import com.example.ui.PendingAttachment
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
 import com.example.ui.theme.SwissOpacity
+import com.example.ui.theme.glassChromeBlur
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun GeminiChatInputArea(
@@ -78,9 +83,12 @@ fun GeminiChatInputArea(
     inputTestTag: String = "prompt_input_field",
     githubAttachmentLabel: String? = null,
     onClearGitHubAttachment: (() -> Unit)? = null,
-    rawChatMode: Boolean = true
+    rawChatMode: Boolean = true,
+    hazeState: HazeState? = null
 ) {
     val tokens = LocalSwissTokens.current
+    val glassConfig = LocalGlassConfig.current
+    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val borderColor by animateColorAsState(
@@ -97,6 +105,7 @@ fun GeminiChatInputArea(
         animationSpec = tween(150, easing = SwissMotion.standardEasing),
         label = "gemini_input_bg"
     )
+    val canHaze = hazeState != null && tokens.glassBlurEnabled && glassConfig.blurEnabled
 
     val containerModifier = modifier
         .fillMaxWidth()
@@ -105,13 +114,21 @@ fun GeminiChatInputArea(
         .padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
 
     Column(modifier = containerModifier) {
+        val composerShape = RoundedCornerShape(24.dp)
         Surface(
-            color = containerColor,
-            shape = RoundedCornerShape(24.dp),
+            color = if (canHaze) Color.Transparent else containerColor,
+            shape = composerShape,
             border = BorderStroke(SwissGeometry.borderWidth, borderColor),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(composerShape)
+                .glassChromeBlur(
+                    hazeState = hazeState,
+                    useSurface2 = false,
+                    fallbackAlphaOverride = containerColor.alpha
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -251,33 +268,34 @@ fun GeminiChatInputArea(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Surface(
-                            color = tokens.glassSurface(useSurface2 = true),
-                            shape = CircleShape,
-                            border = BorderStroke(0.6.dp, tokens.glassBorder()),
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                                .size(SwissGeometry.minTouchTarget)
                                 .clip(CircleShape)
                                 .clickable(onClick = onAttach)
                                 .testTag("attach_document_button")
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(40.dp)
+                            Surface(
+                                color = tokens.surface2,
+                                shape = CircleShape,
+                                modifier = Modifier.size(38.dp)
                             ) {
-                                Icon(
-                                    imageVector = PhosphorIcons.Regular.Plus,
-                                    contentDescription = "Attach Document",
-                                    tint = tokens.primaryText,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = PhosphorIcons.Regular.Plus,
+                                        contentDescription = "Attach Document",
+                                        tint = tokens.primaryText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
 
                         IconButton(
                             onClick = onVoice,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(SwissGeometry.minTouchTarget)
                                 .testTag("voice_input_button")
                         ) {
                             Icon(
@@ -325,39 +343,55 @@ fun GeminiChatInputArea(
 
                     if (isRunning) {
                         IconButton(
-                            onClick = onStop,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onStop()
+                            },
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(tokens.error.copy(alpha = 0.16f))
+                                .size(SwissGeometry.minTouchTarget)
                                 .testTag("stop_execution_button")
                         ) {
-                            Icon(
-                                imageVector = PhosphorIcons.Fill.Stop,
-                                contentDescription = "Stop Execution",
-                                tint = tokens.error,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(tokens.error.copy(alpha = 0.16f))
+                            ) {
+                                Icon(
+                                    imageVector = PhosphorIcons.Fill.Stop,
+                                    contentDescription = "Stop Execution",
+                                    tint = tokens.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     } else {
                         val canSend = inputText.isNotBlank() || pendingAttachment != null
                         IconButton(
-                            onClick = onSend,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSend()
+                            },
                             enabled = canSend,
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(if (canSend) tokens.primaryAccent else tokens.surface3)
+                                .size(SwissGeometry.minTouchTarget)
                                 .testTag("send_prompt_button")
                         ) {
-                            Icon(
-                                imageVector = PhosphorIcons.Fill.ArrowUp,
-                                contentDescription = "Send",
-                                tint = if (canSend) {
-                                    if (tokens.isDark) Color(0xFF0A1324) else Color.White
-                                } else tokens.mutedText,
-                                modifier = Modifier.size(19.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(if (canSend) tokens.primaryAccent else tokens.surface3)
+                            ) {
+                                Icon(
+                                    imageVector = PhosphorIcons.Fill.ArrowUp,
+                                    contentDescription = "Send",
+                                    tint = if (canSend) tokens.onPrimaryAccent else tokens.mutedText,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }

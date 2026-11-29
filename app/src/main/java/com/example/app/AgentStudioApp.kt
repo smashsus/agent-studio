@@ -34,6 +34,14 @@ import com.example.tools.CreateFileTool
 import com.example.tools.FetchWebpageTool
 import com.example.tools.GenerateHtmlAppTool
 import com.example.tools.GenerateReportTool
+import com.example.tools.GitHubCreateBranchTool
+import com.example.tools.GitHubCreatePullRequestTool
+import com.example.tools.GitHubListFilesTool
+import com.example.tools.GitHubListReposTool
+import com.example.tools.GitHubPullRepoTool
+import com.example.tools.GitHubPushCommitTool
+import com.example.tools.GitHubReadFileTool
+import com.example.tools.GitHubRepoActivityTool
 import com.example.tools.HttpCurlTool
 import com.example.tools.IpLookupTool
 import com.example.tools.ListWorkspaceFilesTool
@@ -110,7 +118,15 @@ class AppContainer(context: Context) {
             NotificationTool(appContext, permissionManager),
             AccessibilityTool(appContext),
             ManageTaskListTool(database),
-            SaveMemoryTool(memoryManager)
+            SaveMemoryTool(memoryManager),
+            GitHubListReposTool(gitHubAuthManager, gitHubApiClient),
+            GitHubListFilesTool(gitHubAuthManager, gitHubApiClient),
+            GitHubReadFileTool(gitHubApiClient),
+            GitHubPullRepoTool(gitHubApiClient, fileManager),
+            GitHubPushCommitTool(gitHubAuthManager, gitHubApiClient, fileManager),
+            GitHubCreateBranchTool(gitHubAuthManager, gitHubApiClient),
+            GitHubCreatePullRequestTool(gitHubAuthManager, gitHubApiClient),
+            GitHubRepoActivityTool(gitHubApiClient)
         )
     )
 

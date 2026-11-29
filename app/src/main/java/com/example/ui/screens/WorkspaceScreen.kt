@@ -57,10 +57,14 @@ import com.example.database.ConversationSummary
 import com.example.execution.AgentPhase
 import com.example.execution.ExecutionUiState
 import com.example.ui.MainViewModel
+import androidx.compose.ui.graphics.Color
 import com.example.ui.components.AgentManagerSheet
 import com.example.ui.components.ChatHistorySheet
 import com.example.ui.components.GeminiChatInputArea
+import com.example.ui.components.GlassAmbientBackdrop
+import com.example.ui.components.GlassDrawerToggleButton
 import com.example.ui.components.HomeWelcomeSection
+import com.example.ui.components.LocalGlassDrawerOpener
 import com.example.ui.components.ModelSelectorSheet
 import com.example.ui.components.SwarmConfigSheet
 import com.example.ui.components.SwissBadge
@@ -145,11 +149,16 @@ fun WorkspaceScreen(
         summaries.firstOrNull { it.id == activeId }
     }
 
-    Column(
+    GlassAmbientBackdrop(
         modifier = modifier
             .fillMaxSize()
-            .background(tokens.background)
-            .imePadding()
+            .imePadding(),
+        showAmbientOrbs = true
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Transparent)
     ) {
         HomeHeader(
             activeSummary = activeSummary,
@@ -248,6 +257,7 @@ fun WorkspaceScreen(
             applyNavigationBarsPadding = false,
             inputTestTag = "prompt_input_field"
         )
+    }
     }
 
     if (showHistorySheet) {
@@ -350,18 +360,25 @@ private fun HomeHeader(
     onNavigateToActivity: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
+    val openDrawer = LocalGlassDrawerOpener.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.background)
+            .background(Color.Transparent)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = SwissGeometry.screenPadding, end = 8.dp, top = 8.dp, bottom = 6.dp),
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            if (openDrawer != null) {
+                GlassDrawerToggleButton(
+                    onClick = openDrawer,
+                    testTag = "workspace_drawer_toggle_button"
+                )
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -369,7 +386,7 @@ private fun HomeHeader(
                     .clip(RoundedCornerShape(SwissGeometry.radiusSmall))
                     .clickable(onClick = onOpenHistory)
                     .defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 6.dp)
                     .testTag("conversation_selector_button")
             ) {
                 Column(modifier = Modifier.weight(1f, fill = false)) {

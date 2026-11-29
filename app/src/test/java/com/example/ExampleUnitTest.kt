@@ -224,13 +224,19 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun themeMode_defaultsLegacyDarkToWhiteAndPreservesLightPalettes() {
-        assertEquals(com.example.ui.theme.ThemeMode.WHITE, com.example.ui.theme.ThemeMode.fromStored("DARK"))
-        assertEquals(com.example.ui.theme.ThemeMode.WHITE, com.example.ui.theme.ThemeMode.fromStored("SYSTEM"))
-        assertEquals(com.example.ui.theme.ThemeMode.SAGE, com.example.ui.theme.ThemeMode.fromStored("SAGE"))
-        assertEquals(com.example.ui.theme.ThemeMode.LINEN, com.example.ui.theme.ThemeMode.fromStored("LINEN"))
-        assertEquals(com.example.ui.theme.ThemeMode.SKY, com.example.ui.theme.ThemeMode.fromStored("SKY"))
-        assertEquals(com.example.ui.theme.ThemeMode.LAVENDER, com.example.ui.theme.ThemeMode.fromStored("LAVENDER"))
+    fun themeMode_migratesLegacyPalettesAndDefaultsToSystem() {
+        assertEquals(com.example.ui.theme.ThemeMode.SYSTEM, com.example.ui.theme.ThemeMode.fromStored(null))
+        assertEquals(com.example.ui.theme.ThemeMode.SYSTEM, com.example.ui.theme.ThemeMode.fromStored("SYSTEM"))
+        assertEquals(com.example.ui.theme.ThemeMode.LIGHT, com.example.ui.theme.ThemeMode.fromStored("WHITE"))
+        assertEquals(com.example.ui.theme.ThemeMode.LIGHT, com.example.ui.theme.ThemeMode.fromStored("GLASS_LIGHT"))
+        assertEquals(com.example.ui.theme.ThemeMode.LIGHT, com.example.ui.theme.ThemeMode.fromStored("SAGE"))
+        assertEquals(com.example.ui.theme.ThemeMode.LIGHT, com.example.ui.theme.ThemeMode.fromStored("LINEN"))
+        assertEquals(com.example.ui.theme.ThemeMode.LIGHT, com.example.ui.theme.ThemeMode.fromStored("SKY"))
+        assertEquals(com.example.ui.theme.ThemeMode.LIGHT, com.example.ui.theme.ThemeMode.fromStored("LAVENDER"))
+        assertEquals(com.example.ui.theme.ThemeMode.DARK, com.example.ui.theme.ThemeMode.fromStored("DARK"))
+        assertEquals(com.example.ui.theme.ThemeMode.DARK, com.example.ui.theme.ThemeMode.fromStored("GLASS_DARK"))
+        assertEquals(com.example.ui.theme.ThemeMode.OLED, com.example.ui.theme.ThemeMode.fromStored("OBSIDIAN"))
+        assertEquals(com.example.ui.theme.ThemeMode.OLED, com.example.ui.theme.ThemeMode.fromStored("OLED"))
     }
 
     @Test
@@ -285,18 +291,19 @@ class ExampleUnitTest {
         assertTrue(!defaults.contextMateEnabled)
         assertTrue(!defaults.longTermMemoryEnabled)
         assertTrue(!defaults.localContextAutoRetrieve)
-        assertEquals(com.example.ui.theme.ThemeMode.GLASS_LIGHT, defaults.themeMode)
+        assertEquals(com.example.ui.theme.ThemeMode.SYSTEM, defaults.themeMode)
 
         assertEquals(
-            com.example.ui.theme.ThemeMode.GLASS_LIGHT,
-            com.example.ui.theme.ThemeMode.fromStored("GLASS_LIGHT")
+            com.example.ui.theme.ThemeMode.LIGHT,
+            com.example.ui.theme.ThemeMode.fromStored("LIGHT")
         )
         assertEquals(
-            com.example.ui.theme.ThemeMode.GLASS_DARK,
-            com.example.ui.theme.ThemeMode.fromStored("GLASS_DARK")
+            com.example.ui.theme.ThemeMode.DARK,
+            com.example.ui.theme.ThemeMode.fromStored("DARK")
         )
-        assertTrue(!com.example.ui.theme.ThemeMode.GLASS_LIGHT.isDark)
-        assertTrue(com.example.ui.theme.ThemeMode.GLASS_DARK.isDark)
+        assertTrue(!com.example.ui.theme.ThemeMode.LIGHT.isDark)
+        assertTrue(com.example.ui.theme.ThemeMode.DARK.isDark)
+        assertTrue(com.example.ui.theme.ThemeMode.OLED.isDark)
 
         assertEquals(
             "",
@@ -368,9 +375,11 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun glassTheme_colorSchemesAndShapes_preserveTranslucencyAndContrast() {
-        assertTrue(com.example.ui.theme.GlassLightColorScheme.surface.alpha < 1f)
-        assertTrue(com.example.ui.theme.GlassDarkColorScheme.surface.alpha < 1f)
+    fun glassTheme_colorSchemesAndShapes_preserveOpaqueSurfacesAndContrast() {
+        assertEquals(1f, com.example.ui.theme.GlassLightColorScheme.surface.alpha, 0.001f)
+        assertEquals(1f, com.example.ui.theme.GlassLightColorScheme.surfaceContainer.alpha, 0.001f)
+        assertEquals(1f, com.example.ui.theme.GlassDarkColorScheme.surface.alpha, 0.001f)
+        assertEquals(1f, com.example.ui.theme.GlassDarkColorScheme.surfaceContainer.alpha, 0.001f)
         assertEquals(
             com.example.ui.theme.GlassShapes.large,
             com.example.ui.theme.SwissShapes.large
@@ -378,5 +387,155 @@ class ExampleUnitTest {
         val cfg = com.example.ui.theme.GlassThemeConfig(blurEnabled = true, translucency = 0.72f)
         assertEquals(0.72f, cfg.panelAlpha(elevated = false))
         assertTrue(cfg.panelAlpha(elevated = true) < cfg.panelAlpha(elevated = false))
+    }
+
+    @Test
+    fun themeTokens_meetWcagContrastAndOledBlackCanvas() {
+        fun relativeLuminance(c: androidx.compose.ui.graphics.Color): Double {
+            fun linear(v: Double) = if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+            return 0.2126 * linear(c.red.toDouble()) +
+                0.7152 * linear(c.green.toDouble()) +
+                0.0722 * linear(c.blue.toDouble())
+        }
+        fun contrast(fg: androidx.compose.ui.graphics.Color, bg: androidx.compose.ui.graphics.Color): Double {
+            val l1 = relativeLuminance(fg)
+            val l2 = relativeLuminance(bg)
+            val hi = maxOf(l1, l2)
+            val lo = minOf(l1, l2)
+            return (hi + 0.05) / (lo + 0.05)
+        }
+
+        val light = com.example.ui.theme.tokensForTheme(com.example.ui.theme.ThemeMode.LIGHT)
+        val dark = com.example.ui.theme.tokensForTheme(com.example.ui.theme.ThemeMode.DARK)
+        val oled = com.example.ui.theme.tokensForTheme(com.example.ui.theme.ThemeMode.OLED)
+
+        assertTrue(!light.hasAmbientOrbs)
+        assertTrue(!dark.hasAmbientOrbs)
+        assertTrue(!oled.hasAmbientOrbs)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF000000), oled.background)
+        assertTrue(contrast(light.mutedText, light.surface1) >= 4.5)
+        assertTrue(contrast(dark.mutedText, dark.surface1) >= 4.5)
+        assertTrue(contrast(oled.mutedText, oled.surface1) >= 4.5)
+    }
+
+    @Test
+    fun gitHubApiClient_parseTreeJson_parsesBlobsAndTrees() {
+        val treeJson = """
+            {
+              "sha": "rootsha",
+              "tree": [
+                {"path": "src", "type": "tree", "sha": "s1"},
+                {"path": "src/App.kt", "type": "blob", "size": 512, "sha": "s2"},
+                {"path": "README.md", "type": "blob", "size": 128, "sha": "s3"}
+              ]
+            }
+        """.trimIndent()
+        val entries = com.example.github.GitHubApiClient.parseTreeJson(treeJson)
+        assertEquals(3, entries.size)
+        assertTrue(!entries[0].isBlob)
+        assertTrue(entries[1].isBlob)
+        assertEquals("src/App.kt", entries[1].path)
+        assertEquals(512L, entries[1].sizeBytes)
+        assertEquals("README.md", entries[2].path)
+    }
+
+    @Test
+    fun mainViewModel_formatGitHubContextAttachments_formatsMultipleFilesWithinBudget() {
+        val files = listOf(
+            com.example.github.GitHubContextAttachment(
+                repoFullName = "octocat/agent-studio",
+                branch = "main",
+                path = "src/Main.kt",
+                contentSnippet = "fun main() = Unit"
+            ),
+            com.example.github.GitHubContextAttachment(
+                repoFullName = "octocat/agent-studio",
+                branch = "main",
+                path = "README.md",
+                contentSnippet = "# Agent Studio Docs"
+            )
+        )
+        val formatted = com.example.ui.MainViewModel.formatGitHubContextAttachments(files)
+        assertTrue(formatted.contains("src/Main.kt"))
+        assertTrue(formatted.contains("fun main() = Unit"))
+        assertTrue(formatted.contains("README.md"))
+        assertTrue(formatted.contains("# Agent Studio Docs"))
+    }
+
+    @Test
+    fun markdownParser_parsesTablesWithAlignmentsEscapedPipesAndCodePipes() {
+        val md = """
+            | Model | Speed | Cost | Expression |
+            | :--- | :---: | ---: | --- |
+            | gpt-4o | Fast | ${'$'}5 | `a | b` |
+            | claude | Medium | Free | val\|1 |
+        """.trimIndent()
+        val blocks = com.example.ui.components.parseMarkdownBlocks(md)
+        assertEquals(1, blocks.size)
+        val table = blocks.first() as com.example.ui.components.MarkdownBlock.Table
+        assertEquals(listOf("Model", "Speed", "Cost", "Expression"), table.headers)
+        assertEquals(
+            listOf(
+                com.example.ui.components.TableAlignment.LEFT,
+                com.example.ui.components.TableAlignment.CENTER,
+                com.example.ui.components.TableAlignment.RIGHT,
+                com.example.ui.components.TableAlignment.LEFT
+            ),
+            table.alignments
+        )
+        assertEquals(2, table.rows.size)
+        assertEquals(listOf("gpt-4o", "Fast", "${'$'}5", "`a | b`"), table.rows[0])
+        assertEquals(listOf("claude", "Medium", "Free", "val|1"), table.rows[1])
+    }
+
+    @Test
+    fun markdownParser_parsesHeadingsListsTasksQuotesRulesAndInlineFormatting() {
+        val md = """
+            # Main Overview
+            
+            Intro with **bold**, *italic*, ~~old~~, `my_snake_case`, and [Docs](https://example.com).
+            
+            ## Sub Section
+            
+            1. First item
+              - Nested bullet
+            - [x] Ship tables
+            - [ ] Verify build
+            
+            > Line one
+            > Line two
+            
+            ---
+            
+            ### Detail Level 3
+        """.trimIndent()
+        val blocks = com.example.ui.components.parseMarkdownBlocks(md)
+        assertTrue(blocks[0] is com.example.ui.components.MarkdownBlock.Heading)
+        assertEquals(1, (blocks[0] as com.example.ui.components.MarkdownBlock.Heading).level)
+        assertTrue(blocks[1] is com.example.ui.components.MarkdownBlock.Paragraph)
+        assertTrue(blocks[2] is com.example.ui.components.MarkdownBlock.Heading)
+        assertEquals(2, (blocks[2] as com.example.ui.components.MarkdownBlock.Heading).level)
+        assertTrue(blocks[3] is com.example.ui.components.MarkdownBlock.OrderedItem)
+        assertTrue(blocks[4] is com.example.ui.components.MarkdownBlock.BulletItem)
+        assertEquals(1, (blocks[4] as com.example.ui.components.MarkdownBlock.BulletItem).indentLevel)
+        assertTrue(blocks[5] is com.example.ui.components.MarkdownBlock.TaskItem)
+        assertTrue((blocks[5] as com.example.ui.components.MarkdownBlock.TaskItem).checked)
+        assertTrue(blocks[6] is com.example.ui.components.MarkdownBlock.TaskItem)
+        assertTrue(!(blocks[6] as com.example.ui.components.MarkdownBlock.TaskItem).checked)
+        assertTrue(blocks[7] is com.example.ui.components.MarkdownBlock.Quote)
+        assertEquals("Line one\nLine two", (blocks[7] as com.example.ui.components.MarkdownBlock.Quote).text)
+        assertTrue(blocks[8] is com.example.ui.components.MarkdownBlock.HorizontalRule)
+        assertTrue(blocks[9] is com.example.ui.components.MarkdownBlock.Heading)
+        assertEquals(3, (blocks[9] as com.example.ui.components.MarkdownBlock.Heading).level)
+
+        val annotated = com.example.ui.components.formatInlineMarkdown(
+            text = "Keep my_snake_case intact and **bold** plus [Link](https://agent.studio)",
+            accentColor = androidx.compose.ui.graphics.Color(0xFF355FA8),
+            codeBg = androidx.compose.ui.graphics.Color(0xFFEEEEEE),
+            strikethroughColor = androidx.compose.ui.graphics.Color(0xFF666666)
+        )
+        assertTrue(annotated.text.contains("my_snake_case"))
+        assertTrue(annotated.text.contains("bold"))
+        assertTrue(annotated.text.contains("Link"))
     }
 }

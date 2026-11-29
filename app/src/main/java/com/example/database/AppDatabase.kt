@@ -51,7 +51,6 @@ abstract class AppDatabase : RoomDatabase() {
                     "deepseek_agent_db"
                 )
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
             }

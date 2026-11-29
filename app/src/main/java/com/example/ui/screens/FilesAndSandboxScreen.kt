@@ -72,6 +72,7 @@ import com.example.ui.theme.SwissGeometry
 @Composable
 fun FilesAndSandboxScreen(
     viewModel: MainViewModel,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
@@ -130,6 +131,7 @@ fun FilesAndSandboxScreen(
         SwissTopBar(
             title = "Agent Studio Files",
             subtitle = "${files.size} sandboxed artifacts",
+            onBack = onBack,
             actions = {
                 IconButton(
                     onClick = {

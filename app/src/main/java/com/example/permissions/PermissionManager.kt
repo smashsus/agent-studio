@@ -49,6 +49,10 @@ class PermissionManager(private val context: Context) {
             }
         }
 
+        if (toolName.startsWith("github_") && settings.githubDirectAgentAccess) {
+            return PermissionDecision.Granted
+        }
+
         return when (settings.autonomyLevel) {
             AutonomyLevel.AUTONOMOUS -> PermissionDecision.Granted
             AutonomyLevel.BALANCED -> {

@@ -211,8 +211,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val gitHubCodeSearchHits: StateFlow<List<GitHubCodeSearchHit>> = _gitHubCodeSearchHits.asStateFlow()
     private val _gitHubIsLoading = MutableStateFlow(false)
     val gitHubIsLoading: StateFlow<Boolean> = _gitHubIsLoading.asStateFlow()
-    private val _gitHubContextAttachment = MutableStateFlow<GitHubContextAttachment?>(null)
-    val gitHubContextAttachment: StateFlow<GitHubContextAttachment?> = _gitHubContextAttachment.asStateFlow()
+    private val _gitHubContextAttachments = MutableStateFlow<List<GitHubContextAttachment>>(emptyList())
+    val gitHubContextAttachments: StateFlow<List<GitHubContextAttachment>> = _gitHubContextAttachments.asStateFlow()
     private val _pendingGitHubWrite = MutableStateFlow<PendingGitHubWriteAction?>(null)
     val pendingGitHubWrite: StateFlow<PendingGitHubWriteAction?> = _pendingGitHubWrite.asStateFlow()
 
@@ -387,9 +387,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            val githubBlock = _gitHubContextAttachment.value?.let { gh ->
-                "### Attached GitHub Context (${gh.repoFullName} @ ${gh.branch} : ${gh.path})\n```\n${gh.contentSnippet}\n```"
-            }.orEmpty()
+            val githubBlock = formatGitHubContextAttachments(_gitHubContextAttachments.value)
 
             container.agentController.startMission(
                 conversationId = convId,
@@ -1102,6 +1100,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { container.settingsStore.setGlassAppearance(blurEnabled, translucency) }
     }
 
+    fun setGitHubDirectAgentAccess(enabled: Boolean) {
+        viewModelScope.launch { container.settingsStore.setGitHubDirectAgentAccess(enabled) }
+    }
+
     // --- Local Context System Actions ---
     fun refreshLocalContext() {
         viewModelScope.launch { container.localContextStagingManager.refreshFilesAndIndex() }
@@ -1302,7 +1304,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _gitHubIssues.value = emptyList()
         _gitHubPullRequests.value = emptyList()
         _gitHubCodeSearchHits.value = emptyList()
-        _gitHubContextAttachment.value = null
+        _gitHubContextAttachments.value = emptyList()
         _snackbarMessage.value = "Disconnected GitHub account."
     }
 
@@ -1426,17 +1428,98 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun attachGitHubFileToChat(file: GitHubFileContent) {
         val repo = _gitHubSelectedRepo.value ?: return
-        _gitHubContextAttachment.value = GitHubContextAttachment(
+        val item = GitHubContextAttachment(
             repoFullName = repo.fullName,
             branch = file.branch,
             path = file.path,
-            contentSnippet = file.content.take(4500)
+            contentSnippet = file.content.take(5000)
         )
-        _snackbarMessage.value = "Attached ${file.path} to chat context."
+        val current = _gitHubContextAttachments.value.toMutableList()
+        val idx = current.indexOfFirst { it.repoFullName == item.repoFullName && it.path == item.path }
+        if (idx >= 0) {
+            current[idx] = item
+        } else {
+            current.add(item)
+        }
+        _gitHubContextAttachments.value = current
+        _snackbarMessage.value = "Added ${file.path} to Agent Context (${current.size} selected)."
+    }
+
+    fun toggleGitHubFileInContext(path: String) {
+        val repo = _gitHubSelectedRepo.value ?: return
+        val branch = _gitHubSelectedBranch.value
+        val existing = _gitHubContextAttachments.value
+        val alreadySelected = existing.any {
+            it.repoFullName == repo.fullName && it.path == path
+        }
+        if (alreadySelected) {
+            _gitHubContextAttachments.value = existing.filterNot {
+                it.repoFullName == repo.fullName && it.path == path
+            }
+            return
+        }
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            container.gitHubApiClient.readFile(repo.owner, repo.name, path, branch)
+                .onSuccess { file ->
+                    val item = GitHubContextAttachment(
+                        repoFullName = repo.fullName,
+                        branch = file.branch,
+                        path = file.path,
+                        contentSnippet = file.content.take(5000)
+                    )
+                    val updated = _gitHubContextAttachments.value.toMutableList().apply {
+                        removeAll { it.repoFullName == item.repoFullName && it.path == item.path }
+                        add(item)
+                    }
+                    _gitHubContextAttachments.value = updated
+                    _snackbarMessage.value = "Selected ${file.path} (${updated.size} in context)."
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.message ?: "Could not fetch $path for context."
+                }
+            _gitHubIsLoading.value = false
+        }
+    }
+
+    fun removeGitHubContextFile(repoFullName: String, path: String) {
+        _gitHubContextAttachments.value = _gitHubContextAttachments.value.filterNot {
+            it.repoFullName == repoFullName && it.path == path
+        }
     }
 
     fun clearGitHubAttachment() {
-        _gitHubContextAttachment.value = null
+        _gitHubContextAttachments.value = emptyList()
+    }
+
+    fun openChatWithGitHubContext() {
+        _openChatEvents.tryEmit(Unit)
+    }
+
+    fun pullSelectedGitHubRepoToWorkspace() {
+        val repo = _gitHubSelectedRepo.value ?: return
+        val branch = _gitHubSelectedBranch.value
+        val subpath = _gitHubCurrentPath.value.trim('/')
+        viewModelScope.launch {
+            _gitHubIsLoading.value = true
+            val pullTool = container.toolRegistry.getTool("github_pull_repo")
+            val res = pullTool?.execute(
+                buildJsonObject {
+                    put("repository", repo.fullName)
+                    put("branch", branch)
+                    if (subpath.isNotBlank()) put("subpath", subpath)
+                    put("max_files", 30)
+                },
+                settings.value
+            )
+            _gitHubIsLoading.value = false
+            refreshWorkspaceFiles()
+            _snackbarMessage.value = if (res?.success == true) {
+                "Pulled ${repo.name} ($branch) into Agent Studio/github/"
+            } else {
+                res?.error ?: "Could not pull repository."
+            }
+        }
     }
 
     fun requestGitHubWriteConfirmation(action: PendingGitHubWriteAction) {
@@ -1488,6 +1571,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             container.memoryManager.clearAllMemories()
             _activeConversationId.value = container.conversationManager.createConversation()
             _snackbarMessage.value = "Cleared conversation history, plans, logs, and memory."
+        }
+    }
+
+    companion object {
+        internal fun formatGitHubContextAttachments(
+            attachments: List<GitHubContextAttachment>,
+            maxTotalChars: Int = 14_000
+        ): String {
+            if (attachments.isEmpty()) return ""
+            var remaining = maxTotalChars
+            return buildString {
+                for (gh in attachments) {
+                    if (remaining <= 120) break
+                    val header = "### Attached GitHub Context (${gh.repoFullName} @ ${gh.branch} : ${gh.path})"
+                    val allowedSnippet = (remaining - header.length - 12).coerceAtLeast(100)
+                    val snippet = gh.contentSnippet.take(allowedSnippet)
+                    appendLine(header)
+                    appendLine("```")
+                    appendLine(snippet)
+                    appendLine("```")
+                    appendLine()
+                    remaining -= (header.length + snippet.length + 12)
+                }
+            }.trimEnd()
         }
     }
 }

@@ -75,11 +75,14 @@ import com.example.ui.components.SwissTopBar
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 @Composable
 fun LocalContextScreen(
     viewModel: MainViewModel,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
@@ -87,6 +90,7 @@ fun LocalContextScreen(
     val stageState by viewModel.contextStageState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val hazeState = remember { HazeState() }
 
     var selectedCategory by rememberSaveable { mutableStateOf(ContextCategory.ALL) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -117,6 +121,8 @@ fun LocalContextScreen(
         SwissTopBar(
             title = "Local Context",
             subtitle = "/local_context/ · ${stageState.ftsEngineLabel}",
+            onBack = onBack,
+            hazeState = hazeState,
             actions = {
                 IconButton(
                     onClick = { viewModel.refreshLocalContext() },
@@ -144,6 +150,7 @@ fun LocalContextScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .hazeSource(hazeState)
                 .testTag("local_context_file_list"),
             contentPadding = PaddingValues(SwissGeometry.screenPadding),
             verticalArrangement = Arrangement.spacedBy(14.dp)

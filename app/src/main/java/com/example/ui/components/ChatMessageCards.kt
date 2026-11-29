@@ -4,8 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +75,7 @@ import java.util.Locale
 private val toolJsonParser = Json { ignoreUnknownKeys = true; isLenient = true }
 private val shellExitCodeRegex = Regex("""^Exit Code:\s*(-?\d+)""", RegexOption.MULTILINE)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UserMessageBubble(
     message: MessageEntity,
@@ -78,23 +83,34 @@ fun UserMessageBubble(
     onEdit: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
+    val haptics = LocalHapticFeedback.current
+    var showActions by rememberSaveable(message.id) { mutableStateOf(false) }
+    val bubbleShape = RoundedCornerShape(
+        topStart = 18.dp,
+        topEnd = 6.dp,
+        bottomStart = 18.dp,
+        bottomEnd = 18.dp
+    )
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.End
     ) {
         Surface(
-            color = tokens.glassSurface(useSurface2 = true),
-            shape = RoundedCornerShape(
-                topStart = 18.dp,
-                topEnd = 6.dp,
-                bottomStart = 18.dp,
-                bottomEnd = 18.dp
-            ),
-            border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
-            modifier = Modifier.widthIn(max = 560.dp)
+            color = tokens.surface2,
+            shape = bubbleShape,
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .clip(bubbleShape)
+                .combinedClickable(
+                    onClick = { showActions = !showActions },
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showActions = true
+                    }
+                )
         ) {
             Column(
-                modifier = Modifier.padding(start = 15.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (!message.attachmentName.isNullOrBlank()) {
@@ -103,35 +119,52 @@ fun UserMessageBubble(
                 Text(
                     text = message.content,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = tokens.primaryText,
-                    modifier = Modifier.padding(end = 6.dp)
+                    color = tokens.primaryText
                 )
-                Row(
-                    modifier = Modifier.align(Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically
+            }
+        }
+        AnimatedVisibility(
+            visible = showActions,
+            enter = expandVertically() + androidx.compose.animation.fadeIn(),
+            exit = shrinkVertically() + androidx.compose.animation.fadeOut()
+        ) {
+            Row(
+                modifier = Modifier.padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = formatMessageTime(message.timestamp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                    color = tokens.mutedText,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onCopy()
+                    },
+                    modifier = Modifier.size(SwissGeometry.minTouchTarget)
                 ) {
-                    Text(
-                        text = formatMessageTime(message.timestamp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.mutedText,
-                        modifier = Modifier.padding(end = 2.dp)
+                    Icon(
+                        PhosphorIcons.Regular.Copy,
+                        contentDescription = "Copy prompt",
+                        tint = tokens.secondaryText,
+                        modifier = Modifier.size(16.dp)
                     )
-                    IconButton(onClick = onCopy, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            PhosphorIcons.Regular.Copy,
-                            contentDescription = "Copy prompt",
-                            tint = tokens.secondaryText,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                    IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            PhosphorIcons.Regular.PencilSimple,
-                            contentDescription = "Edit prompt",
-                            tint = tokens.secondaryText,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
+                }
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onEdit()
+                    },
+                    modifier = Modifier.size(SwissGeometry.minTouchTarget)
+                ) {
+                    Icon(
+                        PhosphorIcons.Regular.PencilSimple,
+                        contentDescription = "Edit prompt",
+                        tint = tokens.secondaryText,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
@@ -149,6 +182,7 @@ fun AssistantEditorialMessage(
     onPreviewArtifact: (String) -> Unit
 ) {
     val tokens = LocalSwissTokens.current
+    val haptics = LocalHapticFeedback.current
     val (reasoningText, mainMarkdown) = remember(message.content) {
         splitReasoningTrace(message.content)
     }
@@ -164,40 +198,11 @@ fun AssistantEditorialMessage(
             ?: modelLabel.takeIf { it.isNotBlank() }
             ?: "Assistant"
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(
-                color = tokens.glassSurface(useSurface2 = true),
-                shape = CircleShape,
-                border = BorderStroke(0.6.dp, tokens.glassBorder())
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(tokens.primaryAccent)
-                    )
-                    Text(
-                        text = resolvedModel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.primaryText
-                    )
-                }
-            }
-            Text(
-                text = formatMessageTime(message.timestamp),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.mutedText
-            )
-        }
+        Text(
+            text = "$resolvedModel · ${formatMessageTime(message.timestamp)}",
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+            color = tokens.mutedText
+        )
 
         if (!reasoningText.isNullOrBlank()) {
             Surface(
@@ -258,7 +263,10 @@ fun AssistantEditorialMessage(
         if (mainMarkdown.isNotBlank()) {
             MarkdownMessageContent(
                 markdown = mainMarkdown,
-                onCopyCode = onCopyCode
+                onCopyCode = { code ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCopyCode(code)
+                }
             )
         }
 
@@ -266,7 +274,13 @@ fun AssistantEditorialMessage(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            IconButton(onClick = onCopy, modifier = Modifier.size(38.dp)) {
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCopy()
+                },
+                modifier = Modifier.size(38.dp)
+            ) {
                 Icon(
                     PhosphorIcons.Regular.Copy,
                     contentDescription = "Copy response",
@@ -348,9 +362,9 @@ fun ToolExecutionRow(
     }
 
     Surface(
-        color = tokens.glassSurface(useSurface2 = false),
+        color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+        border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.5f)),
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -577,6 +591,7 @@ fun ApprovalCheckpointPanel(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
+    val haptics = LocalHapticFeedback.current
     SwissSurfaceCard(
         modifier = modifier,
         borderColor = tokens.warning.copy(alpha = 0.65f)
@@ -606,12 +621,18 @@ fun ApprovalCheckpointPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SwissPrimaryButton(
                 text = "Approve",
-                onClick = onApprove,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onApprove()
+                },
                 modifier = Modifier.testTag("approve_tool_button")
             )
             SwissOutlinedButton(
                 text = "Decline",
-                onClick = onDecline,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onDecline()
+                },
                 modifier = Modifier.testTag("decline_tool_button")
             )
         }

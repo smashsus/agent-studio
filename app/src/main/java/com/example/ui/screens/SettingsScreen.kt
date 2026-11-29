@@ -80,6 +80,8 @@ import com.example.ui.components.TokenUsageSheet
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.ThemeMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
 
 @Composable
@@ -130,6 +132,7 @@ fun SettingsScreen(
     }
 
     val activeProvider = savedProviders.firstOrNull { it.id == activeProviderId }
+    val hazeState = remember { HazeState() }
 
     Column(
         modifier = modifier
@@ -140,11 +143,14 @@ fun SettingsScreen(
         SwissTopBar(
             title = "Settings",
             subtitle = "Raw chat, context, skills, glass UI & model",
-            onBack = onBack
+            onBack = onBack,
+            hazeState = hazeState
         )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(hazeState),
             contentPadding = PaddingValues(SwissGeometry.screenPadding),
             verticalArrangement = Arrangement.spacedBy(SwissGeometry.sectionSpacing)
         ) {
@@ -358,6 +364,20 @@ fun SettingsScreen(
                                     tint = tokens.error
                                 )
                             }
+                        }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.PlugsConnected,
+                        title = "Direct Agent Push & Pull",
+                        description = "Allow the AI agent to pull repos and push commits, branches & PRs directly without approval prompts",
+                        currentValue = if (settings.githubDirectAgentAccess) "Direct access enabled" else "Follows Autonomy Policy",
+                        trailing = {
+                            Switch(
+                                checked = settings.githubDirectAgentAccess,
+                                onCheckedChange = { viewModel.setGitHubDirectAgentAccess(it) },
+                                modifier = Modifier.testTag("settings_github_direct_switch")
+                            )
                         }
                     )
                     SwissDivider()

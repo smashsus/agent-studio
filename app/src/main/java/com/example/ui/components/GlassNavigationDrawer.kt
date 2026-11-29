@@ -3,7 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,10 +41,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -55,11 +52,14 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Duotone
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.duotone.Sparkle
+import com.adamglin.phosphoricons.regular.Brain
 import com.adamglin.phosphoricons.regular.CaretRight
 import com.adamglin.phosphoricons.regular.ClockCounterClockwise
 import com.adamglin.phosphoricons.regular.Folder
 import com.adamglin.phosphoricons.regular.House
+import com.adamglin.phosphoricons.regular.List
 import com.adamglin.phosphoricons.regular.PlugsConnected
+import com.adamglin.phosphoricons.regular.Wrench
 import com.adamglin.phosphoricons.regular.X
 import com.example.ui.theme.GlassShapes
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -68,7 +68,9 @@ import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
 import com.example.ui.theme.glassBlurLayer
+import com.example.ui.theme.glassChromeBlur
 import com.example.ui.theme.glassSurface
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Provides an opener lambda for the root Glass Navigation Drawer to any screen top bar.
@@ -101,49 +103,18 @@ fun GlassDrawerToggleButton(
     testTag: String = "glass_drawer_toggle_button"
 ) {
     val tokens = LocalSwissTokens.current
-    val glassConfig = LocalGlassConfig.current
-    Surface(
-        color = tokens.glassSurface(useSurface2 = true),
-        shape = CircleShape,
-        border = BorderStroke(
-            width = glassConfig.borderWidth,
-            brush = glassConfig.highlightBorderBrush(tokens = tokens)
-        ),
+    IconButton(
+        onClick = onClick,
         modifier = modifier
-            .size(40.dp)
-            .defaultMinSize(minWidth = SwissGeometry.minTouchTarget, minHeight = SwissGeometry.minTouchTarget)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .size(SwissGeometry.minTouchTarget)
             .testTag(testTag)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(18.dp)) {
-                val stroke = 2.dp.toPx()
-                val w = size.width
-                val h = size.height
-                drawLine(
-                    color = tokens.primaryText,
-                    start = Offset(w * 0.14f, h * 0.28f),
-                    end = Offset(w * 0.86f, h * 0.28f),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = tokens.primaryText,
-                    start = Offset(w * 0.14f, h * 0.50f),
-                    end = Offset(w * 0.68f, h * 0.50f),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = tokens.primaryText,
-                    start = Offset(w * 0.14f, h * 0.72f),
-                    end = Offset(w * 0.82f, h * 0.72f),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round
-                )
-            }
-        }
+        Icon(
+            imageVector = PhosphorIcons.Regular.List,
+            contentDescription = "Open navigation drawer",
+            tint = tokens.primaryText,
+            modifier = Modifier.size(21.dp)
+        )
     }
 }
 
@@ -158,6 +129,7 @@ fun GlassNavigationDrawer(
     themeLabel: String,
     onCloseDrawer: () -> Unit,
     modifier: Modifier = Modifier,
+    backdropHazeState: HazeState? = null,
     content: @Composable () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
@@ -179,6 +151,7 @@ fun GlassNavigationDrawer(
                 activeModeLabel = activeModeLabel,
                 activeModelLabel = activeModelLabel,
                 themeLabel = themeLabel,
+                backdropHazeState = backdropHazeState,
                 onCloseDrawer = onCloseDrawer
             )
         },
@@ -193,6 +166,7 @@ private fun GlassNavigationDrawerSheet(
     activeModeLabel: String,
     activeModelLabel: String,
     themeLabel: String,
+    backdropHazeState: HazeState?,
     onCloseDrawer: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
@@ -210,48 +184,64 @@ private fun GlassNavigationDrawerSheet(
             .widthIn(min = 276.dp, max = 320.dp)
             .testTag("glass_navigation_drawer_sheet")
     ) {
+        val useRealHaze = backdropHazeState != null && tokens.glassBlurEnabled && glassConfig.blurEnabled
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .glassSurface(
-                    shape = sheetShape,
-                    elevated = false,
-                    borderWidth = glassConfig.borderWidth
+                .clip(sheetShape)
+                .then(
+                    if (useRealHaze) {
+                        Modifier
+                            .glassChromeBlur(hazeState = backdropHazeState, useSurface2 = false)
+                            .border(
+                                width = glassConfig.borderWidth,
+                                brush = glassConfig.highlightBorderBrush(tokens = tokens),
+                                shape = sheetShape
+                            )
+                    } else {
+                        Modifier.glassSurface(
+                            shape = sheetShape,
+                            elevated = false,
+                            borderWidth = glassConfig.borderWidth
+                        )
+                    }
                 )
         ) {
-            // Subtle blurred ambient glow inside drawer backdrop while foreground stays razor-sharp
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .glassBlurLayer(
-                        enabled = tokens.glassBlurEnabled && glassConfig.blurEnabled,
-                        radius = glassConfig.orbBlurRadius
+            if (tokens.hasAmbientOrbs) {
+                // Subtle blurred ambient glow inside drawer backdrop while foreground stays razor-sharp
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBlurLayer(
+                            enabled = tokens.glassBlurEnabled && glassConfig.blurEnabled,
+                            radius = glassConfig.orbBlurRadius
+                        )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 36.dp, y = (-24).dp)
+                            .size(160.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(tokens.glassOrbPrimary, Color.Transparent)
+                                )
+                            )
                     )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 36.dp, y = (-24).dp)
-                        .size(160.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(tokens.glassOrbPrimary, Color.Transparent)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset(x = (-32).dp, y = 24.dp)
+                            .size(180.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(tokens.glassOrbSecondary, Color.Transparent)
+                                )
                             )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .offset(x = (-32).dp, y = 24.dp)
-                        .size(180.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(tokens.glassOrbSecondary, Color.Transparent)
-                            )
-                        )
-                )
+                    )
+                }
             }
 
             Column(
@@ -388,30 +378,25 @@ private fun GlassNavigationDrawerSheet(
 @Composable
 private fun GlassDrawerNavRow(item: GlassDrawerPanelItem) {
     val tokens = LocalSwissTokens.current
-    val glassConfig = LocalGlassConfig.current
 
     val containerColor by animateColorAsState(
         targetValue = if (item.isSelected) {
-            tokens.primaryAccent.copy(alpha = if (tokens.isDark) 0.22f else 0.14f)
+            tokens.primaryAccent.copy(alpha = if (tokens.isDark) 0.20f else 0.12f)
         } else {
-            tokens.glassSurface(useSurface2 = false)
+            Color.Transparent
         },
         animationSpec = tween(SwissMotion.fadeDurationMs),
         label = "drawer_row_bg_${item.id}"
     )
-    val borderColor = if (item.isSelected) {
-        tokens.primaryAccent.copy(alpha = 0.48f)
-    } else {
-        null
-    }
 
     Surface(
         color = containerColor,
         shape = GlassShapes.medium,
-        border = BorderStroke(
-            width = glassConfig.borderWidth,
-            brush = glassConfig.highlightBorderBrush(tokens = tokens, customBorderColor = borderColor)
-        ),
+        border = if (item.isSelected) {
+            BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f))
+        } else {
+            null
+        },
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 52.dp)
@@ -520,4 +505,6 @@ object GlassDrawerIcons {
     val Workspace: ImageVector = PhosphorIcons.Regular.House
     val Activity: ImageVector = PhosphorIcons.Regular.ClockCounterClockwise
     val Files: ImageVector = PhosphorIcons.Regular.Folder
+    val Skills: ImageVector = PhosphorIcons.Regular.Wrench
+    val Memory: ImageVector = PhosphorIcons.Regular.Brain
 }

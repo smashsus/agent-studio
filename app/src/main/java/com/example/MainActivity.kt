@@ -10,42 +10,42 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.authentication.ProviderMode
 import com.example.ui.MainViewModel
 import com.example.ui.components.GlassAmbientBackdrop
-import com.example.ui.components.SplashScreenOverlay
 import com.example.ui.navigation.AgentStudioAppRoot
 import com.example.ui.theme.AgentStudioTheme
-import kotlinx.coroutines.delay
+import com.example.ui.theme.ThemeMode
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         )
         handleIncomingIntent(intent)
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
-            val preferredMode by viewModel.preferredMode.collectAsStateWithLifecycle()
-            var showSplash by rememberSaveable { mutableStateOf(true) }
+            val systemIsDark = isSystemInDarkTheme()
+            val resolvedDark = when (settings.themeMode) {
+                ThemeMode.SYSTEM -> systemIsDark
+                else -> settings.themeMode.isDark
+            }
 
-            DisposableEffect(settings.themeMode) {
-                if (settings.themeMode.isDark) {
+            DisposableEffect(resolvedDark) {
+                if (resolvedDark) {
                     enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
                         navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -59,27 +59,16 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            LaunchedEffect(Unit) {
-                delay(850L)
-                showSplash = false
-            }
-
             AgentStudioTheme(
                 themeMode = settings.themeMode,
                 glassBlurEnabled = settings.glassBlurEnabled,
                 glassTranslucency = settings.glassTranslucency
             ) {
-                GlassAmbientBackdrop(modifier = Modifier.fillMaxSize()) {
+                GlassAmbientBackdrop(
+                    modifier = Modifier.fillMaxSize(),
+                    showAmbientOrbs = false
+                ) {
                     AgentStudioAppRoot(viewModel = viewModel)
-                    SplashScreenOverlay(
-                        visible = showSplash,
-                        modelLabel = if (preferredMode == ProviderMode.WEB_SESSION) {
-                            "Embedded Web Session"
-                        } else {
-                            settings.modelId.ifBlank { "Raw Chat · Ready" }
-                        },
-                        onDismiss = { showSplash = false }
-                    )
                 }
             }
         }

@@ -70,6 +70,45 @@ class GitHubApiClient(
             }
         }
 
+    suspend fun getRepoInfo(owner: String, repo: String): Result<GitHubRepo> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = "$API_BASE/repos/$owner/$repo"
+                executeGet(url) { body ->
+                    parseRepositoriesArray(JsonArray(listOf(json.parseToJsonElement(body)))).firstOrNull()
+                        ?: error("Unable to parse repository metadata.")
+                }
+            }
+        }
+
+    suspend fun getBranchHeadSha(owner: String, repo: String, branch: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val cleanBranch = branch.trim().removePrefix("refs/heads/")
+                val encodedBranch = cleanBranch.split('/')
+                    .filter { it.isNotBlank() }
+                    .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                val url = "$API_BASE/repos/$owner/$repo/git/ref/heads/$encodedBranch"
+                executeGet(url) { body ->
+                    json.parseToJsonElement(body).jsonObject["object"]
+                        ?.jsonObject?.get("sha")?.jsonPrimitive?.contentOrNull
+                        ?: error("Branch '$cleanBranch' head SHA not found.")
+                }
+            }
+        }
+
+    suspend fun fetchRepoTree(
+        owner: String,
+        repo: String,
+        branch: String
+    ): Result<List<GitHubTreeEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val encodedBranch = URLEncoder.encode(branch.trim(), "UTF-8").replace("+", "%20")
+            val url = "$API_BASE/repos/$owner/$repo/git/trees/$encodedBranch?recursive=1"
+            executeGet(url) { body -> parseTreeJson(body) }
+        }
+    }
+
     suspend fun listBranches(owner: String, repo: String): Result<List<GitHubBranch>> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -241,19 +280,24 @@ class GitHubApiClient(
     suspend fun commitFile(action: PendingGitHubWriteAction.CommitFile): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val encodedPath = action.path.trim('/').split('/')
+                val cleanPath = action.path.trim('/')
+                val encodedPath = cleanPath.split('/')
                     .filter { it.isNotBlank() }
                     .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                val resolvedSha = action.existingSha?.takeIf { it.isNotBlank() }
+                    ?: runCatching {
+                        readFile(action.owner, action.repo, cleanPath, action.branch).getOrNull()?.sha
+                    }.getOrNull()
                 val url = "$API_BASE/repos/${action.owner}/${action.repo}/contents/$encodedPath"
                 val base64Content = Base64.encodeToString(
                     action.content.toByteArray(Charsets.UTF_8),
                     Base64.NO_WRAP
                 )
                 val payload = buildJsonObject {
-                    put("message", action.commitMessage.trim().ifBlank { "Update ${action.path}" })
+                    put("message", action.commitMessage.trim().ifBlank { "Update $cleanPath" })
                     put("content", base64Content)
                     put("branch", action.branch)
-                    action.existingSha?.takeIf { it.isNotBlank() }?.let { put("sha", it) }
+                    resolvedSha?.takeIf { it.isNotBlank() }?.let { put("sha", it) }
                 }
                 val req = baseRequest(url)
                     .put(payload.toString().toRequestBody(JSON_MEDIA))
@@ -388,6 +432,18 @@ class GitHubApiClient(
                 content = decoded,
                 sizeBytes = size
             )
+        }
+
+        internal fun parseTreeJson(body: String): List<GitHubTreeEntry> {
+            val arr = json.parseToJsonElement(body).jsonObject["tree"]?.jsonArray ?: JsonArray(emptyList())
+            return arr.mapNotNull { el ->
+                val obj = el.jsonObject
+                val path = obj["path"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val type = obj["type"]?.jsonPrimitive?.contentOrNull ?: "blob"
+                val size = obj["size"]?.jsonPrimitive?.longOrNull ?: 0L
+                val sha = obj["sha"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                GitHubTreeEntry(path = path, type = type, sizeBytes = size, sha = sha)
+            }
         }
 
         internal fun extractGitHubMessage(body: String): String {

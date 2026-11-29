@@ -42,13 +42,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +57,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -102,7 +111,12 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
+import com.example.ui.theme.glassChromeBlur
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
+
+private class DraftHolder(var text: String)
 
 @Composable
 fun ChatScreen(
@@ -113,6 +127,7 @@ fun ChatScreen(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
+    val haptics = LocalHapticFeedback.current
     val summaries by viewModel.conversationSummaries.collectAsStateWithLifecycle()
     val activeId by viewModel.activeConversationId.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
@@ -130,9 +145,11 @@ fun ChatScreen(
     val contextStageState by viewModel.contextStageState.collectAsStateWithLifecycle()
     val contextFiles by viewModel.contextFiles.collectAsStateWithLifecycle()
     val lastActivatedSkills by viewModel.lastActivatedSkills.collectAsStateWithLifecycle()
-    val gitHubContextAttachment by viewModel.gitHubContextAttachment.collectAsStateWithLifecycle()
+    val gitHubContextAttachments by viewModel.gitHubContextAttachments.collectAsStateWithLifecycle()
 
-    var inputText by rememberSaveable(initialDraft) { mutableStateOf(initialDraft) }
+    val draftHolder = remember(initialDraft) { DraftHolder(initialDraft) }
+    var externalDraftUpdate by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var forceScrollTrigger by remember { mutableIntStateOf(0) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var showAgentSheet by remember { mutableStateOf(false) }
     var showModelSheet by remember { mutableStateOf(false) }
@@ -142,6 +159,19 @@ fun ChatScreen(
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val chatHazeState = remember { HazeState() }
+    val density = LocalDensity.current
+    var topChromeHeightPx by remember { mutableIntStateOf(0) }
+    var bottomChromeHeightPx by remember { mutableIntStateOf(0) }
+    val topChromeDp = with(density) { topChromeHeightPx.toDp() }
+    val bottomChromeDp = with(density) { bottomChromeHeightPx.toDp() }
+
+    val isNearBottom by remember {
+        derivedStateOf {
+            !listState.canScrollForward ||
+                (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= (messages.lastIndex - 1)
+        }
+    }
 
     val showScrollToBottom by remember {
         derivedStateOf {
@@ -149,8 +179,22 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(activeId, messages.size, executionState.isRunning) {
+    LaunchedEffect(activeId) {
         if (messages.isNotEmpty()) {
+            val targetIdx = if (executionState.isRunning) messages.size else messages.lastIndex
+            listState.scrollToItem(targetIdx.coerceAtLeast(0))
+        }
+    }
+
+    LaunchedEffect(messages.size, executionState.isRunning) {
+        if (messages.isNotEmpty() && isNearBottom) {
+            val targetIdx = if (executionState.isRunning) messages.size else messages.lastIndex
+            listState.animateScrollToItem(targetIdx.coerceAtLeast(0))
+        }
+    }
+
+    LaunchedEffect(forceScrollTrigger) {
+        if (forceScrollTrigger > 0 && messages.isNotEmpty()) {
             val targetIdx = if (executionState.isRunning) messages.size else messages.lastIndex
             listState.animateScrollToItem(targetIdx.coerceAtLeast(0))
         }
@@ -170,7 +214,9 @@ fun ChatScreen(
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()
             if (!spoken.isNullOrBlank()) {
-                inputText = if (inputText.isBlank()) spoken else "$inputText $spoken"
+                val updated = if (draftHolder.text.isBlank()) spoken else "${draftHolder.text} $spoken"
+                draftHolder.text = updated
+                externalDraftUpdate = System.nanoTime() to updated
             }
         }
     }
@@ -208,109 +254,28 @@ fun ChatScreen(
     }
 
     val stagedContextCount = contextStageState.includedExcerpts.size
+    val githubAttachmentLabel = remember(gitHubContextAttachments) {
+        when (gitHubContextAttachments.size) {
+            0 -> null
+            1 -> gitHubContextAttachments.first().let { "${it.repoFullName}: ${it.path}" }
+            else -> "${gitHubContextAttachments.size} files · ${gitHubContextAttachments.first().repoFullName}"
+        }
+    }
+    val lastUserContent = remember(messages) {
+        messages.lastOrNull { it.role == "USER" }?.content
+    }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .imePadding()
     ) {
-        // Minimal Frosted Glass Chat Top Bar
-        ChatTopBar(
-            activeSummary = activeSummary,
-            agentHandle = activeAgent?.handle ?: "@build",
-            runtimeLabel = runtimeLabel,
-            modelMissing = preferredMode != ProviderMode.WEB_SESSION && effectiveModelId.isBlank(),
-            rawChatMode = settings.rawChatMode,
-            stagedContextCount = stagedContextCount,
-            swarmEnabled = swarmConfig.enabled,
-            swarmAgentCount = swarmConfig.members.size,
-            contextMateEnabled = settings.contextMateEnabled,
-            contextMateLinkedCount = contextMateBundle?.matchedChats?.size ?: 0,
-            contextMateTargetCount = settings.contextMateChatCount,
-            onBack = onBack,
-            onToggleRawChatMode = { viewModel.setRawChatMode(!settings.rawChatMode) },
-            onOpenLocalContextWindow = {
-                if (inputText.isNotBlank() && settings.localContextAutoRetrieve) {
-                    viewModel.prepareLocalContextForDraft(inputText)
-                } else {
-                    viewModel.refreshLocalContext()
-                }
-                showLocalContextSheet = true
-            },
-            onOpenHistory = { showHistorySheet = true },
-            onOpenAgents = { showAgentSheet = true },
-            onOpenModels = { showModelSheet = true },
-            onOpenSwarm = { showSwarmSheet = true },
-            onOpenContextMate = {
-                viewModel.refreshContextMate()
-                showContextMateSheet = true
-            },
-            onNewThread = { viewModel.createNewConversation() }
-        )
-
-        // Activated Skills Indicator Strip (transparency for selective SKILL.md activation)
-        AnimatedVisibility(
-            visible = lastActivatedSkills.isNotEmpty(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            ActivatedSkillsStrip(skills = lastActivatedSkills)
-        }
-
-        // Human Approval Checkpoint (only appears when needed)
-        AnimatedVisibility(
-            visible = executionState.pendingApproval != null,
-            enter = fadeIn(tween(SwissMotion.fadeDurationMs, easing = SwissMotion.standardEasing)) +
-                expandVertically(tween(SwissMotion.expandDurationMs)),
-            exit = fadeOut(tween(SwissMotion.fadeDurationMs)) +
-                shrinkVertically(tween(SwissMotion.expandDurationMs))
-        ) {
-            executionState.pendingApproval?.let { pending ->
-                ApprovalCheckpointPanel(
-                    toolName = pending.toolCall.toolName,
-                    argumentsJson = pending.toolCall.argumentsJson,
-                    reason = pending.reason,
-                    onApprove = { viewModel.resolveApproval(true) },
-                    onDecline = { viewModel.resolveApproval(false) },
-                    modifier = Modifier.padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
-                )
-            }
-        }
-
-        // Web-Bridge Orchestration Panel (only appears when needed)
-        AnimatedVisibility(
-            visible = executionState.pendingWebBridge != null,
-            enter = fadeIn(tween(SwissMotion.fadeDurationMs, easing = SwissMotion.standardEasing)) +
-                expandVertically(tween(SwissMotion.expandDurationMs)),
-            exit = fadeOut(tween(SwissMotion.fadeDurationMs)) +
-                shrinkVertically(tween(SwissMotion.expandDurationMs))
-        ) {
-            executionState.pendingWebBridge?.let { bridge ->
-                WebBridgePanel(
-                    preparedPrompt = bridge.preparedPrompt,
-                    explanation = bridge.explanation,
-                    hasSuggestedLocalTools = bridge.hasSuggestedLocalTools,
-                    onCopyAndOpenAuth = {
-                        viewModel.copyToClipboard("Agent Bridge Prompt", bridge.preparedPrompt)
-                        onNavigateToAuth()
-                    },
-                    onRunLocalTools = { viewModel.runWebBridgeLocalTools() },
-                    onSubmitWebReply = { reply -> viewModel.submitWebBridgeReply(reply) },
-                    modifier = Modifier.padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
-                )
-            }
-        }
-
-        val lastUserContent = remember(messages) {
-            messages.lastOrNull { it.role == "USER" }?.content
-        }
-
-        // Dedicated Scrollable Message Viewport
+        // Dedicated Scrollable Message Viewport (hazeSource sits behind floating top bar & composer)
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .hazeSource(chatHazeState)
         ) {
             if (messages.isEmpty() && !executionState.isRunning) {
                 EmptyChatConversationState(
@@ -321,29 +286,61 @@ fun ChatScreen(
                         viewModel.refreshLocalContext()
                         showLocalContextSheet = true
                     },
-                    onSelectSuggestion = { suggestion -> inputText = suggestion },
+                    onSelectSuggestion = { suggestion ->
+                        draftHolder.text = suggestion
+                        externalDraftUpdate = System.nanoTime() to suggestion
+                    },
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = SwissGeometry.screenPadding)
+                        .padding(
+                            start = SwissGeometry.screenPadding,
+                            end = SwissGeometry.screenPadding,
+                            top = topChromeDp,
+                            bottom = bottomChromeDp
+                        )
                 )
             } else {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        .drawWithContent {
+                            drawContent()
+                            val fadePx = 16.dp.toPx()
+                            val h = size.height
+                            if (h > fadePx * 3f) {
+                                val topStop = (fadePx / h).coerceIn(0.01f, 0.2f)
+                                val bottomStop = (1f - (fadePx / h)).coerceIn(0.8f, 0.99f)
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        topStop to Color.Black,
+                                        bottomStop to Color.Black,
+                                        1f to Color.Transparent
+                                    ),
+                                    blendMode = BlendMode.DstIn
+                                )
+                            }
+                        }
                         .testTag("chat_message_list"),
                     contentPadding = PaddingValues(
-                        horizontal = SwissGeometry.screenPadding,
-                        vertical = 20.dp
+                        start = SwissGeometry.screenPadding,
+                        end = SwissGeometry.screenPadding,
+                        top = topChromeDp + 12.dp,
+                        bottom = bottomChromeDp + 12.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(22.dp)
                 ) {
                     items(messages, key = { it.id }) { msg ->
                         when (msg.role) {
                             "USER" -> UserMessageBubble(
                                 message = msg,
                                 onCopy = { viewModel.copyToClipboard("Prompt", msg.content) },
-                                onEdit = { inputText = msg.content }
+                                onEdit = {
+                                    draftHolder.text = msg.content
+                                    externalDraftUpdate = System.nanoTime() to msg.content
+                                }
                             )
                             "TOOL" -> ToolExecutionRow(
                                 message = msg,
@@ -358,7 +355,10 @@ fun ChatScreen(
                                 onCopyCode = { code -> viewModel.copyToClipboard("Code", code) },
                                 onShare = { viewModel.shareText(msg.content) },
                                 onRegenerate = lastUserContent?.let { prompt ->
-                                    { viewModel.sendPrompt(prompt) }
+                                    {
+                                        forceScrollTrigger++
+                                        viewModel.sendPrompt(prompt)
+                                    }
                                 },
                                 onPreviewArtifact = { path -> viewModel.openHtmlPreviewFromPath(path) }
                             )
@@ -372,42 +372,149 @@ fun ChatScreen(
                     }
                 }
             }
+        }
 
-            // Floating Scroll-to-Bottom Pill Button
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showScrollToBottom,
-                enter = fadeIn() + scaleIn(initialScale = 0.85f),
-                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+        // Subtle Floating Scroll-to-Bottom Pill Button
+        AnimatedVisibility(
+            visible = showScrollToBottom,
+            enter = fadeIn() + scaleIn(initialScale = 0.85f),
+            exit = fadeOut() + scaleOut(targetScale = 0.85f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomChromeDp + 10.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
-            ) {
-                SmallFloatingActionButton(
-                    onClick = {
+                    .size(SwissGeometry.minTouchTarget)
+                    .clip(CircleShape)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         scope.launch {
                             if (messages.isNotEmpty()) {
                                 listState.animateScrollToItem(messages.lastIndex)
                             }
                         }
-                    },
+                    }
+                    .testTag("chat_scroll_to_bottom_button")
+            ) {
+                Surface(
                     shape = CircleShape,
-                    containerColor = tokens.glassSurface(useSurface2 = true),
-                    contentColor = tokens.primaryAccent,
-                    modifier = Modifier.testTag("chat_scroll_to_bottom_button")
+                    color = tokens.surface2,
+                    border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.55f)),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.size(38.dp)
                 ) {
-                    Icon(
-                        imageVector = PhosphorIcons.Regular.ArrowDown,
-                        contentDescription = "Scroll to latest message",
-                        modifier = Modifier.size(18.dp)
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = PhosphorIcons.Regular.ArrowDown,
+                            contentDescription = "Scroll to latest message",
+                            tint = tokens.primaryAccent,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Floating Top Chrome (Blurred Top Bar + Optional Approval/Bridge/Skill Strips)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topChromeHeightPx = it.height }
+        ) {
+            ChatTopBar(
+                activeSummary = activeSummary,
+                agentHandle = activeAgent?.handle ?: "@build",
+                runtimeLabel = runtimeLabel,
+                modelMissing = preferredMode != ProviderMode.WEB_SESSION && effectiveModelId.isBlank(),
+                rawChatMode = settings.rawChatMode,
+                stagedContextCount = stagedContextCount,
+                swarmEnabled = swarmConfig.enabled,
+                swarmAgentCount = swarmConfig.members.size,
+                contextMateEnabled = settings.contextMateEnabled,
+                contextMateLinkedCount = contextMateBundle?.matchedChats?.size ?: 0,
+                contextMateTargetCount = settings.contextMateChatCount,
+                hazeState = chatHazeState,
+                onBack = onBack,
+                onToggleRawChatMode = { viewModel.setRawChatMode(!settings.rawChatMode) },
+                onOpenLocalContextWindow = {
+                    val currentDraft = draftHolder.text
+                    if (currentDraft.isNotBlank() && settings.localContextAutoRetrieve) {
+                        viewModel.prepareLocalContextForDraft(currentDraft)
+                    } else {
+                        viewModel.refreshLocalContext()
+                    }
+                    showLocalContextSheet = true
+                },
+                onOpenHistory = { showHistorySheet = true },
+                onOpenAgents = { showAgentSheet = true },
+                onOpenModels = { showModelSheet = true },
+                onOpenSwarm = { showSwarmSheet = true },
+                onOpenContextMate = {
+                    viewModel.refreshContextMate()
+                    showContextMateSheet = true
+                },
+                onNewThread = { viewModel.createNewConversation() }
+            )
+
+            AnimatedVisibility(
+                visible = lastActivatedSkills.isNotEmpty(),
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                ActivatedSkillsStrip(skills = lastActivatedSkills)
+            }
+
+            AnimatedVisibility(
+                visible = executionState.pendingApproval != null,
+                enter = fadeIn(tween(SwissMotion.fadeDurationMs, easing = SwissMotion.standardEasing)) +
+                    expandVertically(tween(SwissMotion.expandDurationMs)),
+                exit = fadeOut(tween(SwissMotion.fadeDurationMs)) +
+                    shrinkVertically(tween(SwissMotion.expandDurationMs))
+            ) {
+                executionState.pendingApproval?.let { pending ->
+                    ApprovalCheckpointPanel(
+                        toolName = pending.toolCall.toolName,
+                        argumentsJson = pending.toolCall.argumentsJson,
+                        reason = pending.reason,
+                        onApprove = { viewModel.resolveApproval(true) },
+                        onDecline = { viewModel.resolveApproval(false) },
+                        modifier = Modifier.padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = executionState.pendingWebBridge != null,
+                enter = fadeIn(tween(SwissMotion.fadeDurationMs, easing = SwissMotion.standardEasing)) +
+                    expandVertically(tween(SwissMotion.expandDurationMs)),
+                exit = fadeOut(tween(SwissMotion.fadeDurationMs)) +
+                    shrinkVertically(tween(SwissMotion.expandDurationMs))
+            ) {
+                executionState.pendingWebBridge?.let { bridge ->
+                    WebBridgePanel(
+                        preparedPrompt = bridge.preparedPrompt,
+                        explanation = bridge.explanation,
+                        hasSuggestedLocalTools = bridge.hasSuggestedLocalTools,
+                        onCopyAndOpenAuth = {
+                            viewModel.copyToClipboard("Agent Bridge Prompt", bridge.preparedPrompt)
+                            onNavigateToAuth()
+                        },
+                        onRunLocalTools = { viewModel.runWebBridgeLocalTools() },
+                        onSubmitWebReply = { reply -> viewModel.submitWebBridgeReply(reply) },
+                        modifier = Modifier.padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
                     )
                 }
             }
         }
 
-        // Frosted Glass Material 3 Input Area
-        GeminiChatInputArea(
-            inputText = inputText,
-            onInputChange = { inputText = it },
+        // Isolated Frosted Glass Material 3 Input Area (typing here does not recompose ChatScreen or LazyColumn)
+        IsolatedChatComposer(
+            initialDraft = initialDraft,
+            draftHolder = draftHolder,
+            externalDraftUpdate = externalDraftUpdate,
             placeholder = when {
                 preferredMode == ProviderMode.WEB_SESSION -> "Message Web Session..."
                 settings.rawChatMode -> "Message ${effectiveModelId.ifBlank { "Model" }} (Raw Chat)..."
@@ -426,32 +533,27 @@ fun ChatScreen(
                 if (viewModel.hasRecordAudioPermission()) launchVoiceRecognizer()
                 else audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             },
-            onSend = {
-                if (inputText.isNotBlank() || pendingAttachment != null) {
-                    val prompt = inputText
-                    inputText = ""
-                    viewModel.sendPrompt(prompt)
-                }
+            onSendPrompt = { prompt ->
+                forceScrollTrigger++
+                viewModel.sendPrompt(prompt)
             },
-            onScheduleBackground = {
-                if (inputText.isNotBlank()) {
-                    val prompt = inputText
-                    inputText = ""
-                    viewModel.scheduleBackgroundMission(prompt)
-                }
+            onScheduleBackground = { prompt ->
+                viewModel.scheduleBackgroundMission(prompt)
             },
             onStop = { viewModel.stopExecution() },
-            applyNavigationBarsPadding = false,
-            inputTestTag = "chat_prompt_input",
-            githubAttachmentLabel = gitHubContextAttachment?.let { "${it.repoFullName}: ${it.path}" },
+            githubAttachmentLabel = githubAttachmentLabel,
             onClearGitHubAttachment = { viewModel.clearGitHubAttachment() },
-            rawChatMode = settings.rawChatMode
+            rawChatMode = settings.rawChatMode,
+            hazeState = chatHazeState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { bottomChromeHeightPx = it.height }
         )
     }
 
     if (showLocalContextSheet) {
         LocalContextWindowSheet(
-            draftQuery = inputText,
+            draftQuery = draftHolder.text,
             stageState = contextStageState,
             contextFiles = contextFiles,
             autoRetrieveEnabled = settings.localContextAutoRetrieve,
@@ -579,6 +681,7 @@ private fun ChatTopBar(
     contextMateEnabled: Boolean,
     contextMateLinkedCount: Int,
     contextMateTargetCount: Int,
+    hazeState: HazeState? = null,
     onBack: (() -> Unit)?,
     onToggleRawChatMode: () -> Unit,
     onOpenLocalContextWindow: () -> Unit,
@@ -594,7 +697,7 @@ private fun ChatTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.glassSurface(useSurface2 = false))
+            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
     ) {
         Row(
             modifier = Modifier
@@ -609,33 +712,26 @@ private fun ChatTopBar(
                 modifier = Modifier.weight(1f)
             ) {
                 if (onBack != null) {
-                    Surface(
-                        color = tokens.glassSurface(useSurface2 = true),
-                        shape = CircleShape,
-                        border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+                    IconButton(
+                        onClick = onBack,
                         modifier = Modifier
-                            .size(40.dp)
-                            .defaultMinSize(minWidth = SwissGeometry.minTouchTarget, minHeight = SwissGeometry.minTouchTarget)
-                            .clip(CircleShape)
-                            .clickable(onClick = onBack)
+                            .size(SwissGeometry.minTouchTarget)
                             .testTag("chat_back_button")
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = PhosphorIcons.Regular.ArrowLeft,
-                                contentDescription = "Back",
-                                tint = tokens.primaryText,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = PhosphorIcons.Regular.ArrowLeft,
+                            contentDescription = "Back",
+                            tint = tokens.primaryText,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(4.dp))
                 } else if (openDrawer != null) {
                     GlassDrawerToggleButton(
                         onClick = openDrawer,
                         testTag = "chat_drawer_toggle_button"
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
 
                 Column(
@@ -1044,4 +1140,72 @@ private fun EmptyChatConversationState(
             }
         }
     }
+}
+
+@Composable
+private fun IsolatedChatComposer(
+    initialDraft: String,
+    draftHolder: DraftHolder,
+    externalDraftUpdate: Pair<Long, String>?,
+    placeholder: String,
+    isRunning: Boolean,
+    pendingAttachment: com.example.ui.PendingAttachment?,
+    onClearAttachment: () -> Unit,
+    onAttach: () -> Unit,
+    onVoice: () -> Unit,
+    onSendPrompt: (String) -> Unit,
+    onScheduleBackground: (String) -> Unit,
+    onStop: () -> Unit,
+    githubAttachmentLabel: String?,
+    onClearGitHubAttachment: () -> Unit,
+    rawChatMode: Boolean,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier
+) {
+    var inputText by rememberSaveable(initialDraft) { mutableStateOf(initialDraft) }
+
+    LaunchedEffect(externalDraftUpdate) {
+        externalDraftUpdate?.let { (_, next) ->
+            inputText = next
+            draftHolder.text = next
+        }
+    }
+
+    GeminiChatInputArea(
+        inputText = inputText,
+        onInputChange = {
+            inputText = it
+            draftHolder.text = it
+        },
+        placeholder = placeholder,
+        isRunning = isRunning,
+        pendingAttachment = pendingAttachment,
+        onClearAttachment = onClearAttachment,
+        onAttach = onAttach,
+        onVoice = onVoice,
+        onSend = {
+            if (inputText.isNotBlank() || pendingAttachment != null) {
+                val prompt = inputText
+                inputText = ""
+                draftHolder.text = ""
+                onSendPrompt(prompt)
+            }
+        },
+        onScheduleBackground = {
+            if (inputText.isNotBlank()) {
+                val prompt = inputText
+                inputText = ""
+                draftHolder.text = ""
+                onScheduleBackground(prompt)
+            }
+        },
+        onStop = onStop,
+        applyNavigationBarsPadding = false,
+        inputTestTag = "chat_prompt_input",
+        githubAttachmentLabel = githubAttachmentLabel,
+        onClearGitHubAttachment = onClearGitHubAttachment,
+        rawChatMode = rawChatMode,
+        hazeState = hazeState,
+        modifier = modifier
+    )
 }

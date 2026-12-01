@@ -575,7 +575,7 @@ class AgentController(
             val risk = tool?.definition?.riskLevel ?: com.example.permissions.ToolRiskLevel.SENSITIVE
 
             val phase = when (call.toolName) {
-                "web_search", "fetch_webpage" -> AgentPhase.RESEARCHING
+                "web_search", "fetch_webpage", "obscura_scrape" -> AgentPhase.RESEARCHING
                 "read_document", "analyze_pdf", "list_workspace_files" -> AgentPhase.READING_FILES
                 else -> AgentPhase.EXECUTING_TOOL
             }

@@ -156,60 +156,106 @@ class WebSearchTool(
 }
 
 class FetchWebpageTool(
-    private val permissionManager: PermissionManager
+    private val obscuraEngine: ObscuraFetchEngine
 ) : AgentTool {
     override val definition = ToolDefinition(
         name = "fetch_webpage",
         category = "Research",
-        description = "Navigates to an HTTPS webpage and extracts clean readable text and metadata.",
+        description = "Fetches and renders an HTTPS webpage via the Obscura headless engine (JS execution, stealth anti-bot mode, tracker blocking, and DOM-to-Markdown extraction).",
         riskLevel = ToolRiskLevel.SAFE,
         parameters = listOf(
-            ToolParameter("url", "string", "HTTPS URL to fetch and extract.")
+            ToolParameter("url", "string", "HTTPS URL to fetch and render via Obscura."),
+            ToolParameter("output_format", "string", "Extraction format: markdown (default), text, links, or html.", required = false),
+            ToolParameter("wait_ms", "integer", "Extra milliseconds to wait for JS hydration (0-5000).", required = false)
+        )
+    )
+
+    override suspend fun execute(args: JsonObject, settings: AgentSettings): ToolResult {
+        val rawUrl = args["url"]?.jsonPrimitive?.contentOrNull?.trim()
+            ?: return ToolResult(false, "", error = "Missing url argument.")
+        val outputFormat = args["output_format"]?.jsonPrimitive?.contentOrNull?.trim() ?: "markdown"
+        val waitMs = args["wait_ms"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 550L
+
+        val res = obscuraEngine.fetch(
+            rawUrl = rawUrl,
+            settings = settings,
+            outputFormat = outputFormat,
+            waitMs = waitMs
+        )
+        return if (res.success) {
+            ToolResult(
+                success = true,
+                output = buildString {
+                    appendLine("Page Title: ${res.title}")
+                    appendLine("URL: ${res.url}")
+                    appendLine("Engine: ${res.engineUsed} (${res.elapsedMs}ms)")
+                    appendLine()
+                    append(res.content)
+                }.trimEnd()
+            )
+        } else {
+            ToolResult(false, "", error = res.error ?: "Obscura failed to fetch webpage.")
+        }
+    }
+}
+
+class ObscuraScrapeTool(
+    private val obscuraEngine: ObscuraFetchEngine
+) : AgentTool {
+    override val definition = ToolDefinition(
+        name = "obscura_scrape",
+        category = "Research",
+        description = "Batch-scrapes multiple HTTPS URLs concurrently using the Obscura headless engine and returns clean Markdown/text per page.",
+        riskLevel = ToolRiskLevel.SAFE,
+        parameters = listOf(
+            ToolParameter("urls", "string", "Comma- or newline-separated list of HTTPS URLs (max 5)."),
+            ToolParameter("output_format", "string", "Extraction format: markdown (default), text, or links.", required = false)
         )
     )
 
     override suspend fun execute(args: JsonObject, settings: AgentSettings): ToolResult =
         withContext(Dispatchers.IO) {
-            val rawUrl = args["url"]?.jsonPrimitive?.contentOrNull?.trim()
-                ?: return@withContext ToolResult(false, "", error = "Missing url argument.")
+            val rawList = args["urls"]?.jsonPrimitive?.contentOrNull?.trim()
+                ?: return@withContext ToolResult(false, "", error = "Missing urls argument.")
+            val outputFormat = args["output_format"]?.jsonPrimitive?.contentOrNull?.trim() ?: "markdown"
 
-            val permitted = permissionManager.isUrlPermitted(rawUrl, settings)
-            if (permitted.isFailure) {
-                return@withContext ToolResult(
-                    false,
-                    "",
-                    error = permitted.exceptionOrNull()?.message ?: "URL not permitted."
-                )
+            val urls = rawList
+                .replace("[", "")
+                .replace("]", "")
+                .replace("\"", "")
+                .split(',', '\n', ';')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .take(5)
+
+            if (urls.isEmpty()) {
+                return@withContext ToolResult(false, "", error = "No valid URLs provided.")
             }
 
-            val client = OkHttpClient.Builder()
-                .connectTimeout(settings.timeoutSeconds.toLong(), TimeUnit.SECONDS)
-                .readTimeout(settings.timeoutSeconds.toLong(), TimeUnit.SECONDS)
-                .build()
-
-            val request = Request.Builder()
-                .url(rawUrl)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AgentStudio/1.0")
-                .get()
-                .build()
-
-            runCatching {
-                client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        return@withContext ToolResult(false, "", error = "HTTP ${resp.code} fetching $rawUrl")
+            val results = urls.map { url ->
+                obscuraEngine.fetch(rawUrl = url, settings = settings, outputFormat = outputFormat)
+            }
+            val anySuccess = results.any { it.success }
+            val report = buildString {
+                appendLine("Obscura Batch Scrape (${results.count { it.success }}/${results.size} succeeded):")
+                results.forEachIndexed { idx, r ->
+                    appendLine()
+                    appendLine("### ${idx + 1}. ${r.title.ifBlank { r.url }}")
+                    appendLine("URL: ${r.url}")
+                    if (r.success) {
+                        appendLine("Engine: ${r.engineUsed} (${r.elapsedMs}ms)")
+                        appendLine(r.content.take(3200))
+                    } else {
+                        appendLine("Error: ${r.error}")
                     }
-                    val rawHtml = resp.body?.string()?.take(250_000) ?: ""
-                    val title = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-                        .find(rawHtml)?.groupValues?.getOrNull(1)?.let { cleanHtml(it) } ?: rawUrl
-                    val stripped = rawHtml
-                        .replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), " ")
-                        .replace(Regex("<style[\\s\\S]*?</style>", RegexOption.IGNORE_CASE), " ")
-                        .replace(Regex("<noscript[\\s\\S]*?</noscript>", RegexOption.IGNORE_CASE), " ")
-                    val text = cleanHtml(stripped).take(8500)
-                    ToolResult(true, "Page Title: $title\nURL: $rawUrl\n\n$text")
                 }
-            }.getOrElse { err ->
-                ToolResult(false, "", error = err.message ?: "Failed to fetch webpage.")
+            }.trimEnd()
+
+            if (anySuccess) {
+                ToolResult(true, report)
+            } else {
+                ToolResult(false, "", error = report)
             }
         }
 }

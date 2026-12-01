@@ -16,7 +16,8 @@ data class ToolDefinition(
     val category: String,
     val description: String,
     val riskLevel: ToolRiskLevel,
-    val parameters: List<ToolParameter>
+    val parameters: List<ToolParameter>,
+    val rawParametersSchemaJson: String? = null
 )
 
 data class ToolCallRequest(

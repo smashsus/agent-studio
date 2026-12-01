@@ -133,6 +133,7 @@ fun ChatScreen(
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val executionState by viewModel.executionState.collectAsStateWithLifecycle()
     val preferredMode by viewModel.preferredMode.collectAsStateWithLifecycle()
+    val toolDefinitions by viewModel.toolDefinitions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val pendingAttachment by viewModel.pendingAttachment.collectAsStateWithLifecycle()
     val savedProviders by viewModel.savedProviders.collectAsStateWithLifecycle()
@@ -595,7 +596,7 @@ fun ChatScreen(
         AgentManagerSheet(
             agents = agentProfiles,
             activeAgentId = activeAgentId,
-            allTools = viewModel.toolDefinitions,
+            allTools = toolDefinitions,
             providers = savedProviders,
             onDismiss = { showAgentSheet = false },
             onSelectAgent = { id -> viewModel.selectAgent(id) },

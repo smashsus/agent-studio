@@ -69,6 +69,8 @@ import com.adamglin.phosphoricons.regular.Wrench
 import com.example.github.GitHubAuthState
 import com.example.settings.AutonomyLevel
 import com.example.ui.MainViewModel
+import com.example.ui.components.McpManagerSheet
+import com.example.ui.components.ObscuraConfigDialog
 import com.example.ui.components.SwissDivider
 import com.example.ui.components.SwissOutlinedButton
 import com.example.ui.components.SwissPrimaryButton
@@ -102,6 +104,11 @@ fun SettingsScreen(
     val gitHubAuth by viewModel.gitHubAuthState.collectAsStateWithLifecycle()
     val savedProviders by viewModel.savedProviders.collectAsStateWithLifecycle()
     val activeProviderId by viewModel.activeProviderId.collectAsStateWithLifecycle()
+    val toolDefinitions by viewModel.toolDefinitions.collectAsStateWithLifecycle()
+    val mcpServers by viewModel.mcpServers.collectAsStateWithLifecycle()
+    val isSyncingMcp by viewModel.isSyncingMcp.collectAsStateWithLifecycle()
+    val isTestingObscura by viewModel.isTestingObscura.collectAsStateWithLifecycle()
+    val obscuraTestOutput by viewModel.obscuraTestOutput.collectAsStateWithLifecycle()
 
     var modelIdInput by remember(settings.modelId) { mutableStateOf(settings.modelId) }
     var baseUrlInput by remember(settings.customBaseUrl) { mutableStateOf(settings.customBaseUrl) }
@@ -123,6 +130,8 @@ fun SettingsScreen(
 
     var showClearDataDialog by rememberSaveable { mutableStateOf(false) }
     var showTokenUsageSheet by rememberSaveable { mutableStateOf(false) }
+    var showMcpSheet by rememberSaveable { mutableStateOf(false) }
+    var showObscuraDialog by rememberSaveable { mutableStateOf(false) }
     var notifGranted by remember { mutableStateOf(viewModel.hasNotificationPermission()) }
 
     val notifLauncher = rememberLauncherForActivityResult(
@@ -343,6 +352,52 @@ fun SettingsScreen(
                         onClick = onOpenProviders,
                         trailing = {
                             SwissOutlinedButton(text = "Open", onClick = onOpenProviders)
+                        }
+                    )
+                    SwissDivider()
+                    val activeMcpCount = mcpServers.count { it.enabled }
+                    val syncedMcpTools = mcpServers.filter { it.enabled }.sumOf { it.tools.size }
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.PlugsConnected,
+                        title = "MCP Servers (Model Context Protocol)",
+                        description = "Connect Streamable HTTP or SSE MCP servers to expose external tools & resources",
+                        currentValue = if (mcpServers.isEmpty()) {
+                            "No servers added"
+                        } else {
+                            "$activeMcpCount active · $syncedMcpTools tools"
+                        },
+                        onClick = { showMcpSheet = true },
+                        trailing = {
+                            SwissOutlinedButton(
+                                text = "Manage",
+                                onClick = { showMcpSheet = true },
+                                modifier = Modifier.testTag("settings_mcp_manage_button")
+                            )
+                        }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.ShieldCheck,
+                        title = "Obscura Web Engine",
+                        description = "Replaces static HTTP fetch with JS-rendered stealth extraction & DOM-to-Markdown",
+                        currentValue = if (settings.obscuraEndpointUrl.isNotBlank()) {
+                            "${settings.obscuraMode.label} · Remote configured"
+                        } else {
+                            settings.obscuraMode.label
+                        },
+                        onClick = {
+                            viewModel.clearObscuraTestOutput()
+                            showObscuraDialog = true
+                        },
+                        trailing = {
+                            SwissOutlinedButton(
+                                text = "Configure",
+                                onClick = {
+                                    viewModel.clearObscuraTestOutput()
+                                    showObscuraDialog = true
+                                },
+                                modifier = Modifier.testTag("settings_obscura_button")
+                            )
                         }
                     )
                     SwissDivider()
@@ -705,11 +760,11 @@ fun SettingsScreen(
             item {
                 SwissSectionHeader(
                     title = "Runtime Tool Capabilities",
-                    trailingText = "${viewModel.toolDefinitions.size} registered"
+                    trailingText = "${toolDefinitions.size} registered"
                 )
             }
 
-            items(viewModel.toolDefinitions, key = { it.name }) { tool ->
+            items(toolDefinitions, key = { it.name }) { tool ->
                 val enabled = tool.name !in settings.disabledTools
                 SwissSurfaceCard(padding = PaddingValues(0.dp)) {
                     SwissSettingRow(
@@ -782,6 +837,38 @@ fun SettingsScreen(
             snapshot = tokenUsage,
             onDismiss = { showTokenUsageSheet = false },
             onReset = { viewModel.resetTokenUsage() }
+        )
+    }
+
+    if (showMcpSheet) {
+        McpManagerSheet(
+            servers = mcpServers,
+            isSyncing = isSyncingMcp,
+            hasTokenForServer = { id -> viewModel.hasMcpServerToken(id) },
+            onDismiss = { showMcpSheet = false },
+            onSaveServer = { id, name, url, transport, headerName, token, enabled ->
+                viewModel.saveAndSyncMcpServer(id, name, url, transport, headerName, token, enabled)
+            },
+            onToggleServer = { id, enabled -> viewModel.toggleMcpServer(id, enabled) },
+            onSyncServer = { id -> viewModel.syncMcpServer(id) },
+            onDeleteServer = { id -> viewModel.deleteMcpServer(id) }
+        )
+    }
+
+    if (showObscuraDialog) {
+        ObscuraConfigDialog(
+            currentMode = settings.obscuraMode,
+            currentEndpointUrl = settings.obscuraEndpointUrl,
+            currentStealth = settings.obscuraStealthEnabled,
+            currentBlockTrackers = settings.obscuraBlockTrackers,
+            hasStoredToken = viewModel.hasObscuraToken(),
+            isTesting = isTestingObscura,
+            testOutput = obscuraTestOutput,
+            onDismiss = { showObscuraDialog = false },
+            onSave = { mode, url, token, stealth, blockTrackers ->
+                viewModel.setObscuraConfig(mode, url, token, stealth, blockTrackers)
+            },
+            onTestFetch = { url -> viewModel.testObscuraFetch(url) }
         )
     }
 }

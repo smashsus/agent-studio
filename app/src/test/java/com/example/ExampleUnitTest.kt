@@ -538,4 +538,85 @@ class ExampleUnitTest {
         assertTrue(annotated.text.contains("bold"))
         assertTrue(annotated.text.contains("Link"))
     }
+
+    @Test
+    fun obscuraEngine_validatesEndpointsTrackersAndHtmlToMarkdown() {
+        assertTrue(com.example.tools.ObscuraFetchEngine.isObscuraEndpointPermitted("wss://api.obscura.sh/cdp"))
+        assertTrue(com.example.tools.ObscuraFetchEngine.isObscuraEndpointPermitted("ws://10.0.2.2:9222"))
+        assertTrue(com.example.tools.ObscuraFetchEngine.isObscuraEndpointPermitted("http://localhost:9222"))
+        assertTrue(!com.example.tools.ObscuraFetchEngine.isObscuraEndpointPermitted("ws://public.example.com:9222"))
+
+        assertEquals(
+            "wss://api.obscura.sh/cdp?token=abc123",
+            com.example.tools.ObscuraFetchEngine.appendTokenQueryIfNeeded("wss://api.obscura.sh/cdp", "abc123")
+        )
+        assertTrue(com.example.tools.ObscuraFetchEngine.isTrackerHost("www.googletagmanager.com"))
+        assertTrue(com.example.tools.ObscuraFetchEngine.isTrackerHost("doubleclick.net"))
+        assertTrue(!com.example.tools.ObscuraFetchEngine.isTrackerHost("docs.github.com"))
+
+        val md = com.example.tools.ObscuraFetchEngine.htmlToReadableMarkdown(
+            "<h1>Obscura</h1><script>evil()</script><p>Fast V8 engine</p><ul><li>Stealth</li></ul>"
+        )
+        assertTrue(md.contains("# Obscura"))
+        assertTrue(md.contains("Fast V8 engine"))
+        assertTrue(md.contains("- Stealth"))
+        assertTrue(!md.contains("evil()"))
+    }
+
+    @Test
+    fun mcpClient_parsesSseResponsesToolsSchemasAndDynamicRegistry() {
+        assertTrue(com.example.mcp.McpClient.isMcpUrlPermitted("https://mcp.obscura.sh/mcp"))
+        assertTrue(com.example.mcp.McpClient.isMcpUrlPermitted("http://10.0.2.2:8080/mcp"))
+        assertTrue(!com.example.mcp.McpClient.isMcpUrlPermitted("http://public-mcp.example.com/mcp"))
+
+        assertEquals(
+            "https://mcp.example.com/messages?session=42",
+            com.example.mcp.McpClient.resolveRelativeEndpoint("https://mcp.example.com/sse", "/messages?session=42")
+        )
+        assertEquals(
+            "mcp__obscura_mcp__fetch_page",
+            com.example.mcp.McpClient.qualifyMcpToolName("Obscura MCP", "fetch_page")
+        )
+
+        val ssePayload = """
+            event: message
+            data: {"jsonrpc":"2.0","id":7,"result":{"tools":[{"name":"fetch_page","description":"Render JS page","inputSchema":{"type":"object","properties":{"url":{"type":"string","description":"Page URL"}},"required":["url"]}}]}}
+        """.trimIndent()
+        val parsedRpc = com.example.mcp.McpClient.parseSseJsonRpcResponse(ssePayload, expectedId = 7)!!
+        val resultObj = com.example.mcp.McpClient.extractJsonRpcResult(parsedRpc)
+        val tools = com.example.mcp.McpClient.parseMcpToolsList("Obscura MCP", resultObj)
+        assertEquals(1, tools.size)
+        assertEquals("mcp__obscura_mcp__fetch_page", tools.first().qualifiedName)
+
+        val extractedParams = com.example.mcp.McpManager.extractToolParameters(tools.first().inputSchemaJson)
+        assertEquals(1, extractedParams.size)
+        assertEquals("url", extractedParams.first().name)
+        assertTrue(extractedParams.first().required)
+
+        val callRes = com.example.mcp.McpClient.parseMcpToolCallResult(
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"content":[{"type":"text","text":"Rendered OK"}],"isError":false}"""
+            ) as kotlinx.serialization.json.JsonObject
+        )
+        assertTrue(callRes.success)
+        assertEquals("Rendered OK", callRes.contentText)
+
+        // Verify ToolRegistry dynamically exposes MCP tools with rawParametersSchemaJson
+        val registry = ToolRegistry(emptyList())
+        val dynamicTool = object : AgentTool {
+            override val definition = ToolDefinition(
+                name = tools.first().qualifiedName,
+                category = "MCP · Obscura MCP",
+                description = tools.first().description,
+                riskLevel = ToolRiskLevel.SENSITIVE,
+                parameters = extractedParams,
+                rawParametersSchemaJson = tools.first().inputSchemaJson
+            )
+            override suspend fun execute(args: JsonObject, settings: AgentSettings) = ToolResult(true, "ok")
+        }
+        registry.setDynamicTools(listOf(dynamicTool))
+        val schemaJson = registry.toOpenAiToolsSchemaJson(emptySet()).toString()
+        assertTrue(schemaJson.contains("mcp__obscura_mcp__fetch_page"))
+        assertTrue(schemaJson.contains("Page URL"))
+    }
 }

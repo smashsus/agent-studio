@@ -294,6 +294,7 @@ class AgentProfileStore(context: Context) {
                 allowedTools = listOf(
                     "web_search",
                     "fetch_webpage",
+                    "obscura_scrape",
                     "generate_report",
                     "read_document",
                     "analyze_pdf",

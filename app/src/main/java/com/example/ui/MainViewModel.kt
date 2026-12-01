@@ -40,11 +40,14 @@ import com.example.github.GitHubIssue
 import com.example.github.GitHubPullRequest
 import com.example.github.GitHubRepo
 import com.example.github.PendingGitHubWriteAction
+import com.example.mcp.McpServerConfig
+import com.example.mcp.McpTransport
 import com.example.memory.ContextMateBundle
 import com.example.memory.MemoryLayer
 import com.example.model.OpenAiCompatibleModelProvider
 import com.example.settings.AgentSettings
 import com.example.settings.AutonomyLevel
+import com.example.settings.ObscuraMode
 import com.example.settings.SavedProviderProfile
 import com.example.settings.TokenUsageSnapshot
 import com.example.skills.ActivatedSkillInfo
@@ -216,7 +219,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _pendingGitHubWrite = MutableStateFlow<PendingGitHubWriteAction?>(null)
     val pendingGitHubWrite: StateFlow<PendingGitHubWriteAction?> = _pendingGitHubWrite.asStateFlow()
 
-    val toolDefinitions: List<ToolDefinition> = container.toolRegistry.allDefinitions()
+    // --- MCP Servers & Dynamic Tools ---
+    val mcpServers: StateFlow<List<McpServerConfig>> = container.mcpManager.servers
+    private val _isSyncingMcp = MutableStateFlow(false)
+    val isSyncingMcp: StateFlow<Boolean> = _isSyncingMcp.asStateFlow()
+
+    private val _isTestingObscura = MutableStateFlow(false)
+    val isTestingObscura: StateFlow<Boolean> = _isTestingObscura.asStateFlow()
+    private val _obscuraTestOutput = MutableStateFlow<String?>(null)
+    val obscuraTestOutput: StateFlow<String?> = _obscuraTestOutput.asStateFlow()
+
+    val toolDefinitions: StateFlow<List<ToolDefinition>> = container.mcpManager.allToolDefinitions
 
     init {
         viewModelScope.launch {
@@ -1559,6 +1572,106 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _snackbarMessage.value = err.message ?: "GitHub write operation failed."
             }
         }
+    }
+
+    fun hasObscuraToken(): Boolean = container.obscuraFetchEngine.hasStoredToken()
+
+    fun setObscuraConfig(
+        mode: ObscuraMode,
+        endpointUrl: String,
+        token: String?,
+        stealthEnabled: Boolean,
+        blockTrackers: Boolean
+    ) {
+        viewModelScope.launch {
+            if (!token.isNullOrBlank()) {
+                container.obscuraFetchEngine.saveToken(token)
+            }
+            container.settingsStore.setObscuraSettings(
+                mode = mode,
+                endpointUrl = endpointUrl,
+                stealthEnabled = stealthEnabled,
+                blockTrackers = blockTrackers
+            )
+            _snackbarMessage.value = "Updated Obscura engine (${mode.label})."
+        }
+    }
+
+    fun testObscuraFetch(url: String) {
+        val target = url.trim().ifBlank { "https://example.com" }
+        viewModelScope.launch {
+            _isTestingObscura.value = true
+            _obscuraTestOutput.value = null
+            val res = container.obscuraFetchEngine.fetch(
+                rawUrl = target,
+                settings = settings.value,
+                outputFormat = "markdown"
+            )
+            _isTestingObscura.value = false
+            _obscuraTestOutput.value = if (res.success) {
+                "[${res.engineUsed} · ${res.elapsedMs}ms]\nTitle: ${res.title}\n\n${res.content.take(450)}"
+            } else {
+                "Error: ${res.error}"
+            }
+        }
+    }
+
+    fun clearObscuraTestOutput() {
+        _obscuraTestOutput.value = null
+    }
+
+    fun hasMcpServerToken(serverId: String): Boolean = container.mcpManager.hasServerToken(serverId)
+
+    fun saveAndSyncMcpServer(
+        existingId: String?,
+        name: String,
+        url: String,
+        transport: McpTransport,
+        authHeaderName: String,
+        authToken: String?,
+        enabled: Boolean
+    ) {
+        viewModelScope.launch {
+            val saved = container.mcpManager.saveOrUpdateServer(
+                existingId = existingId,
+                name = name,
+                url = url,
+                transport = transport,
+                authHeaderName = authHeaderName,
+                authToken = authToken,
+                enabled = enabled
+            )
+            _isSyncingMcp.value = true
+            val sync = container.mcpManager.syncServer(saved.id, settings.value.timeoutSeconds)
+            _isSyncingMcp.value = false
+            _snackbarMessage.value = if (sync.success) {
+                "Synced MCP '${saved.name}' (${sync.tools.size} tools, ${sync.resources.size} resources)."
+            } else {
+                "Saved '${saved.name}', sync note: ${sync.error ?: "Failed"}"
+            }
+        }
+    }
+
+    fun syncMcpServer(serverId: String) {
+        viewModelScope.launch {
+            _isSyncingMcp.value = true
+            val sync = container.mcpManager.syncServer(serverId, settings.value.timeoutSeconds)
+            _isSyncingMcp.value = false
+            _snackbarMessage.value = if (sync.success) {
+                "Synced ${sync.tools.size} MCP tools (${sync.resources.size} resources)."
+            } else {
+                "MCP sync failed: ${sync.error ?: "Connection error"}"
+            }
+        }
+    }
+
+    fun toggleMcpServer(serverId: String, enabled: Boolean) {
+        container.mcpManager.setServerEnabled(serverId, enabled)
+    }
+
+    fun deleteMcpServer(serverId: String) {
+        container.mcpManager.deleteServer(serverId)
+        _snackbarMessage.value = "Removed MCP server."
     }
 
     fun hasNotificationPermission(): Boolean = container.permissionManager.hasNotificationPermission()

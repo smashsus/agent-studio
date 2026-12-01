@@ -33,6 +33,21 @@ enum class AutonomyLevel(val label: String, val description: String) {
     )
 }
 
+enum class ObscuraMode(val label: String, val description: String) {
+    AUTO(
+        "Auto (Remote -> Local Stealth)",
+        "Uses Remote Obscura CDP/HTTP when configured, otherwise runs the on-device Obscura Stealth V8 engine."
+    ),
+    LOCAL_STEALTH(
+        "On-Device Stealth V8",
+        "Renders JS locally in an isolated headless WebView with tracker blocking, anti-bot masking, and DOM-to-Markdown."
+    ),
+    REMOTE_CDP(
+        "Remote Obscura CDP",
+        "Connects to Obscura Cloud (wss://api.obscura.sh/cdp) or your self-hosted Obscura instance."
+    )
+}
+
 data class AgentSettings(
     val autonomyLevel: AutonomyLevel = AutonomyLevel.AUTONOMOUS,
     val modelId: String = "",
@@ -57,7 +72,12 @@ data class AgentSettings(
     val skillsAutoMatch: Boolean = false,
     val glassBlurEnabled: Boolean = true,
     val glassTranslucency: Float = 0.78f,
-    val githubDirectAgentAccess: Boolean = true
+    val githubDirectAgentAccess: Boolean = true,
+    // Obscura Web Engine Settings
+    val obscuraMode: ObscuraMode = ObscuraMode.AUTO,
+    val obscuraEndpointUrl: String = "",
+    val obscuraStealthEnabled: Boolean = true,
+    val obscuraBlockTrackers: Boolean = true
 )
 
 class SettingsStore(private val context: Context) {
@@ -86,6 +106,10 @@ class SettingsStore(private val context: Context) {
         val GLASS_BLUR_ENABLED = booleanPreferencesKey("glass_blur_enabled")
         val GLASS_TRANSLUCENCY = floatPreferencesKey("glass_translucency")
         val GITHUB_DIRECT_AGENT_ACCESS = booleanPreferencesKey("github_direct_agent_access")
+        val OBSCURA_MODE = stringPreferencesKey("obscura_mode")
+        val OBSCURA_ENDPOINT_URL = stringPreferencesKey("obscura_endpoint_url")
+        val OBSCURA_STEALTH = booleanPreferencesKey("obscura_stealth")
+        val OBSCURA_BLOCK_TRACKERS = booleanPreferencesKey("obscura_block_trackers")
     }
 
     val settings: Flow<AgentSettings> = context.agentSettingsDataStore.data.map { prefs ->
@@ -117,7 +141,13 @@ class SettingsStore(private val context: Context) {
             skillsAutoMatch = prefs[Keys.SKILLS_AUTO_MATCH] ?: false,
             glassBlurEnabled = prefs[Keys.GLASS_BLUR_ENABLED] ?: true,
             glassTranslucency = (prefs[Keys.GLASS_TRANSLUCENCY] ?: 0.78f).coerceIn(0.45f, 0.96f),
-            githubDirectAgentAccess = prefs[Keys.GITHUB_DIRECT_AGENT_ACCESS] ?: true
+            githubDirectAgentAccess = prefs[Keys.GITHUB_DIRECT_AGENT_ACCESS] ?: true,
+            obscuraMode = prefs[Keys.OBSCURA_MODE]
+                ?.let { runCatching { ObscuraMode.valueOf(it) }.getOrNull() }
+                ?: ObscuraMode.AUTO,
+            obscuraEndpointUrl = prefs[Keys.OBSCURA_ENDPOINT_URL].orEmpty(),
+            obscuraStealthEnabled = prefs[Keys.OBSCURA_STEALTH] ?: true,
+            obscuraBlockTrackers = prefs[Keys.OBSCURA_BLOCK_TRACKERS] ?: true
         )
     }
 
@@ -207,6 +237,20 @@ class SettingsStore(private val context: Context) {
     suspend fun setGitHubDirectAgentAccess(enabled: Boolean) {
         context.agentSettingsDataStore.edit {
             it[Keys.GITHUB_DIRECT_AGENT_ACCESS] = enabled
+        }
+    }
+
+    suspend fun setObscuraSettings(
+        mode: ObscuraMode,
+        endpointUrl: String,
+        stealthEnabled: Boolean,
+        blockTrackers: Boolean
+    ) {
+        context.agentSettingsDataStore.edit {
+            it[Keys.OBSCURA_MODE] = mode.name
+            it[Keys.OBSCURA_ENDPOINT_URL] = endpointUrl.trim()
+            it[Keys.OBSCURA_STEALTH] = stealthEnabled
+            it[Keys.OBSCURA_BLOCK_TRACKERS] = blockTrackers
         }
     }
 

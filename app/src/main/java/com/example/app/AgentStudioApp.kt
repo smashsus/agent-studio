@@ -18,6 +18,8 @@ import com.example.execution.ExecutionMonitor
 import com.example.execution.TaskPlanner
 import com.example.github.GitHubApiClient
 import com.example.github.GitHubAuthManager
+import com.example.mcp.McpClient
+import com.example.mcp.McpManager
 import com.example.memory.ContextMateManager
 import com.example.memory.MemoryManager
 import com.example.model.OpenAiCompatibleModelProvider
@@ -47,6 +49,8 @@ import com.example.tools.IpLookupTool
 import com.example.tools.ListWorkspaceFilesTool
 import com.example.tools.ManageTaskListTool
 import com.example.tools.NotificationTool
+import com.example.tools.ObscuraFetchEngine
+import com.example.tools.ObscuraScrapeTool
 import com.example.tools.OcrExtractTool
 import com.example.tools.OcrHelper
 import com.example.tools.OpenAppTool
@@ -95,10 +99,14 @@ class AppContainer(context: Context) {
     val gitHubAuthManager = GitHubAuthManager(appContext, keystoreVault)
     val gitHubApiClient = GitHubApiClient(gitHubAuthManager)
 
+    val obscuraFetchEngine = ObscuraFetchEngine(appContext, permissionManager, keystoreVault)
+    val mcpClient = McpClient()
+
     val toolRegistry = ToolRegistry(
         listOf(
             WebSearchTool(permissionManager),
-            FetchWebpageTool(permissionManager),
+            FetchWebpageTool(obscuraFetchEngine),
+            ObscuraScrapeTool(obscuraFetchEngine),
             GenerateReportTool(fileManager),
             ReadDocumentTool(fileManager),
             AnalyzePdfTool(fileManager),
@@ -128,6 +136,13 @@ class AppContainer(context: Context) {
             GitHubCreatePullRequestTool(gitHubAuthManager, gitHubApiClient),
             GitHubRepoActivityTool(gitHubApiClient)
         )
+    )
+
+    val mcpManager = McpManager(
+        context = appContext,
+        vault = keystoreVault,
+        mcpClient = mcpClient,
+        toolRegistry = toolRegistry
     )
 
     val toolExecutor = ToolExecutor(toolRegistry)

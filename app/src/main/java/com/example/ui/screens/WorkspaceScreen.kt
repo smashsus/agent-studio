@@ -97,6 +97,7 @@ fun WorkspaceScreen(
     val agentProfiles by viewModel.agentProfiles.collectAsStateWithLifecycle()
     val activeAgentId by viewModel.activeAgentId.collectAsStateWithLifecycle()
     val swarmConfig by viewModel.swarmConfig.collectAsStateWithLifecycle()
+    val toolDefinitions by viewModel.toolDefinitions.collectAsStateWithLifecycle()
 
     var inputText by rememberSaveable { mutableStateOf("") }
     var showHistorySheet by remember { mutableStateOf(false) }
@@ -195,7 +196,7 @@ fun WorkspaceScreen(
                     modelId = effectiveModelId,
                     activeAgentHandle = activeAgent?.handle ?: "@build",
                     autonomyLevel = settings.autonomyLevel,
-                    toolCount = viewModel.toolDefinitions.size,
+                    toolCount = toolDefinitions.size,
                     recentSummaries = summaries,
                     activeConversationId = activeId,
                     onOpenChat = { onOpenChat("") },
@@ -285,7 +286,7 @@ fun WorkspaceScreen(
         AgentManagerSheet(
             agents = agentProfiles,
             activeAgentId = activeAgentId,
-            allTools = viewModel.toolDefinitions,
+            allTools = toolDefinitions,
             providers = savedProviders,
             onDismiss = { showAgentSheet = false },
             onSelectAgent = { id -> viewModel.selectAgent(id) },

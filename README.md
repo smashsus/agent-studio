@@ -4,7 +4,7 @@
 
 **An Android workspace where AI can do more than answer.**
 
-A provider-neutral AI agent for Android. Connect a model, give it a goal, and let it execute multi-step workflows using native device tools.
+A provider-neutral AI agent and chat workspace for Android. Connect any OpenAI-compatible model or web session, stage local Markdown context, activate modular skills, connect MCP servers, browse GitHub repositories, and run multi-step workflows with native device tools.
 
 [![Platform](https://img.shields.io/badge/Platform-Android_7.0+-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://www.android.com/)
 [![Language](https://img.shields.io/badge/Kotlin-Native-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
@@ -27,9 +27,9 @@ A provider-neutral AI agent for Android. Connect a model, give it a goal, and le
 
 ## Overview
 
-Most mobile AI apps stop at a chat interface. **Agent Studio** connects an LLM directly to Android-side tools, allowing it to plan work, chain tool calls, inspect results, and recover from errors across multi-step tasks.
+Most mobile AI apps stop at a basic chat screen. **Agent Studio** gives you clean **Raw Chat** by default alongside a full **Agent Tools** runtime on Android, letting models plan multi-step work, invoke 31 built-in tools plus external MCP tools, inspect results, and recover from errors.
 
-You bring your own model endpoint and define the execution boundaries; the app provides the runtime, tools, and local workspace.
+You bring your own OpenAI-compatible model endpoint (or embedded web session) and define your privacy, context, and approval boundaries; the app manages encrypted credentials, local Markdown knowledge, modular skills, GitHub workflows, and sandboxed execution.
 
 ---
 
@@ -39,28 +39,28 @@ You bring your own model endpoint and define the execution boundaries; the app p
 <tr>
 <td width="50%" valign="top">
 
-### Raw Chat Default & Optional Agent Tools
-New conversations launch in **Zero Prior Context + Raw Chat** mode—direct replies with no forced planning, tool schemas, or unrelated history—while letting you opt into **Agent Tools** and multi-agent **Swarm** execution at any time.
+### Raw Chat Default and Optional Agent Tools
+New conversations launch in **Raw Chat** mode (zero prior context, no forced system instructions, no tool schemas), while letting you switch to **Agent Tools** or multi-agent **Swarm** execution in one tap.
 
 </td>
 <td width="50%" valign="top">
 
-### Local Markdown Context & FTS5 Index
-Persistent `/local_context/` Markdown workspace indexed with SQLite FTS5/4. Inspect, edit, pin, remove, budget, or save retrieved excerpts back to `.md` inside the interactive **Local Context Window**.
+### Local Markdown Context and FTS5 Index
+Persistent `/local_context/` Markdown workspace indexed with SQLite FTS5/4. Inspect, edit, pin, exclude, budget, or save retrieved excerpts back to `.md` files inside the **Local Context Window**.
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### Modular `SKILL.md` System & Native GitHub
-Discover, import/export, edit, and selectively activate local `/skills/*/SKILL.md` modules, plus browse repos, switch branches, inspect PRs/commits, attach code, and confirm GitHub commits/PRs directly inside the app.
+### Modular `SKILL.md` System and Native GitHub
+Discover, import, export, edit, and selectively activate `/skills/*/SKILL.md` modules. Connect GitHub via PAT or OAuth Device Flow to browse repos, attach code to chat, pull files, and push commits or PRs.
 
 </td>
 <td width="50%" valign="top">
 
-### Frosted Glass UI & 5 Core Panels
-Built natively with Jetpack Compose across **Chats**, **Context**, **Skills**, **GitHub**, and **Settings** in both **Glass Light** and **Glass Dark** themes, with classic **Workspace**, **Activity**, **Memory**, and **Files** tools preserved.
+### Obscura Web Engine and MCP Support
+Replace static HTTP fetching with **Obscura** JS-rendered stealth extraction and DOM-to-Markdown conversion, and connect **Model Context Protocol (MCP)** servers over Streamable HTTP or HTTP+SSE.
 
 </td>
 </tr>
@@ -68,48 +68,180 @@ Built natively with Jetpack Compose across **Chats**, **Context**, **Skills**, *
 
 ---
 
-## Architecture & Internals
+## Getting Started
 
-### 18 Integrated Tools
+### 1. Requirements
+- **OS:** Android 7.0 (API 24) or higher (target SDK 36).
+- **Network:** Internet access for remote LLM endpoints, GitHub, MCP servers, and web tools (or localhost / LAN access for local gateways).
+- **Credentials:** An OpenAI-compatible API endpoint and key, a local gateway (such as FreeLLMAPI), or a web-session login.
+
+### 2. Installation
+1. Go to [**Latest Releases**](https://github.com/smashsus/agent-studio/releases/latest) and download the `.apk` asset.
+2. Open the APK on your device and approve "Install unknown apps" for your browser or file manager if prompted.
+
+### 3. Quick Setup
+1. Open **Agent Studio** and open the top-left **Glass Navigation Drawer** (or tap the **Settings** tab / **Providers & Endpoints**).
+2. Open **AI Providers & Web Auth** and add a provider preset (OpenAI, OpenRouter, Groq, Together AI, Gemini Compat, Fasfas AI, or FreeLLMAPI) or enter a custom **Base URL**, **Model ID**, and **API Key**.
+3. Tap **Save** or **Fetch Models** to populate available model IDs.
+4. Return to **Chats**, keep **Raw Chat** enabled for clean direct replies, or tap the **Raw Chat** pill in the top bar to switch to **Agent Tools**.
+
+---
+
+## How to Use Each Feature
+
+### 1. Providers, Models, and Web Session Bridge
+Agent Studio supports multiple saved API profiles plus an embedded WebView session bridge.
+
+- **Add a Provider Profile:** Open **Drawer > AI Providers & Web Auth** (or **Settings > AI Providers & Web Auth**), tap **+**, choose a preset or enter a custom **Name**, **Base URL**, **Model ID**, and **API Key**.
+- **Switch Active Model Quickly:** In **Chats**, tap the model pill in the top bar (for example `Pick Model` or your active model ID) to open the **Model Selector Sheet**, switch saved providers, fetch live `/models` lists, or select a specific model ID.
+- **Local Gateways (FreeLLMAPI / Self-Hosted):** Local HTTP endpoints on `http://localhost`, `http://127.0.0.1`, `http://10.0.2.2`, and `192.168.*` are permitted alongside HTTPS endpoints.
+- **Embedded Web Session Bridge:** In **Providers & Endpoints**, switch mode to **Web Session** and open the embedded portal URL to sign in via WebView when using a web-only portal instead of a direct API key.
+
+### 2. Raw Chat Mode vs. Agent Tools Mode
+- **Raw Chat (Default):** Sends only your prompt (plus any context or GitHub files you explicitly stage) with zero hidden system prompts, no memory injection, and no tool-calling overhead.
+- **Agent Tools Mode:** Tap the **Raw Chat** pill in the chat top bar (or toggle **Settings > Raw Chat Mode**) to switch to **Agent Tools**. This enables multi-step planning, built-in and MCP tools, agent personas, and Swarm orchestration.
+- **Autonomy Policies (Settings > Autonomy Policy):**
+  - **Autonomous:** Runs all permitted tools in multi-step loops without pausing.
+  - **Balanced:** Auto-runs safe read/search tools and requests approval before file writes, Intents, or UI automation.
+  - **Strict:** Prompts for explicit user approval before every tool call.
+
+### 3. Chat Workspace, Markdown Tables, and Message Actions
+- **Rich Markdown Rendering:** Assistant replies render separated headings (`H1` to `H6`), syntax-styled code blocks with copy buttons, blockquotes, task lists (`- [x]` / `- [ ]`), nested lists, horizontal rules, and horizontally scrollable Markdown tables.
+- **Threads and History:** Tap the thread title or the chat threads icon in the top-right to open **Chat History**, where you can create new chats, pin threads, rename, clear messages, export conversations as Markdown, or delete threads.
+- **Attachments and Voice Input:** In the bottom composer, tap the paperclip button to attach PDF, Markdown, JSON, or text files, or tap the microphone icon for speech-to-text dictation.
+- **Background Missions:** Tap the clock icon in the composer (when a prompt is entered) to enqueue a task via Android WorkManager so it can run in the background.
+- **Message Actions:** Tap or long-press a user message bubble to copy or edit/resend it; assistant responses include copy, retry/regenerate, and reasoning-trace inspection when provided by the model.
+
+### 4. Local Context System and Local Context Window
+The Local Context system keeps a persistent Markdown knowledge base in `/local_context/` (`INDEX.md`, `PROFILE.md`, `PREFERENCES.md`, `PROJECTS/`, `KNOWLEDGE/`, `HISTORY/`, `SKILLS/`, `TEMP/`), indexed locally using SQLite FTS5/4.
+
+- **Manage Files (`Drawer > Local Context`):**
+  - Search across all Markdown files and sections using full-text search.
+  - Filter by directory category (`All`, `Profile`, `Preferences`, `Projects`, `Knowledge`, `History`, `Skills`, `Temp`).
+  - Tap **+** to create a new Markdown file, tap any file to edit its Markdown content, pin/unpin priority files, or rebuild the FTS index.
+- **Inspect Before Sending (`Chats > Local Ctx` pill):**
+  - Open the **Local Context Window** directly from the chat top bar before sending a message.
+  - Enable or disable **Auto-Retrieve** and adjust your **Token Budget** (`400` to `4000` tokens) and **Max Excerpts** (`1` to `12`).
+  - Review every staged Markdown excerpt, toggle individual excerpts on or off, remove irrelevant items, search and add sections or files manually, edit excerpt text inline, and save edits back to the original `.md` file on disk.
+  - Only the excerpts you keep enabled are injected into the next API request (the full `/local_context/` directory is never dumped blindly).
+
+### 5. Modular `SKILL.md` System
+Skills live under `/skills/` with starter packs (`coding/SKILL.md`, `research/SKILL.md`, `github/SKILL.md`) plus a `custom/` folder for your own skills.
+
+- **Browse and Manage (`Drawer > Skills Library`):**
+  - Search skills by name, description, or trigger keywords.
+  - Toggle individual skills **Enabled / Disabled** without affecting tool permissions.
+  - Tap **Arm** on a skill to manually attach its instructions to your next chat request, or enable **Auto-Match SKILL.md** in **Settings** so matching skills activate automatically when your prompt matches their `triggers` list.
+  - Tap **+** to create a custom `SKILL.md`, edit existing skills in Markdown, import a `.md` skill file from device storage, or export any skill to Markdown.
+- **Chat Indicator:** When skills activate for a turn, an `Skills active:` strip appears directly under the chat top bar showing why each skill matched.
+
+### 6. Agent Profiles and Multi-Agent Swarm
+Available when **Agent Tools** mode is active:
+
+- **Switch or Customize Agents (`Chats > @build` pill):**
+  - Built-in profiles include `@build` (General Builder), `@code` (Code and Shell Engineer), `@research` (Web Research Analyst), `@studio` (HTML5 Artifact Studio), `@android` (Device and UI Operator), and `@chat` (Direct Chat with tools disabled).
+  - Tap **Install** on catalog agents, create new profiles with custom system prompts, preferred provider/model overrides, and tool allowlists, or import an agent spec from Markdown/JSON frontmatter.
+- **Multi-Agent Swarm (`Chats > Swarm` pill):**
+  - Enable **Swarm** to collaborate across multiple agents (configurable agent count and critique/equalization rounds).
+  - Add or edit Swarm slots with specific agent profiles, provider profiles, model overrides, and role notes so agents draft, critique, and converge on a final answer.
+
+### 7. Context Mate and Legacy Room Memory
+- **Context Mate (`Chats > Mate Off / Mate` pill):**
+  - Disabled by default so chats remain isolated. When enabled, Context Mate searches past chats using the same model ID (configurable minimum chat depth) and links relevant prior thread summaries into the prompt.
+  - Tap the **Mate** pill to toggle it on/off, adjust chat depth, inspect matched threads, or jump directly to a linked conversation.
+- **Long-Term Memory (`Settings > Room Memory Store`):**
+  - Optional Room-backed fact and task-summary store. In **Agent Tools** mode, the agent can persist approved facts with `save_memory`, or you can inspect and clear stored facts manually in the Memory screen.
+
+### 8. GitHub Repository Browser and Direct Push/Pull
+- **Sign In (`GitHub` tab):**
+  - Connect using a **Personal Access Token (PAT)** (stored encrypted in Android Keystore) or **OAuth Device Flow** (requires a GitHub OAuth Client ID; copy the one-time code and authorize in your browser).
+- **Browse Repositories and Attach Code to Context:**
+  - Search and open any public or private repository you have access to.
+  - Switch branches from the branch dropdown and navigate folders/files.
+  - Check files in the directory browser (or open a file and tap attach) to stage them as **GitHub Context** for your next chat prompt, then tap **Use in Chat**.
+  - Inspect **README**, **Commits**, **Issues**, **Pull Requests**, and run **Code Search** across the repository.
+- **Pull, Commit, Branch, and Open PRs:**
+  - Tap **Pull to Workspace** to download repository files into `Agent Studio/github/<owner>_<repo>/` inside the local sandbox.
+  - Create new files, edit existing remote files, create branches, or open pull requests directly from the GitHub browser UI.
+  - Toggle **Direct Agent Push & Pull** (on the GitHub screen or in **Settings**) to let the AI agent run `github_pull_repo`, `github_push_commit`, `github_create_branch`, and `github_create_pull_request` without extra confirmation prompts when running in Agent Tools mode.
+
+### 9. Obscura Web Extraction Engine
+Obscura replaces basic static HTTP fetching for `fetch_webpage` and batch `obscura_scrape` so JavaScript-heavy pages extract cleanly into readable Markdown.
+
+- **Configure Obscura (`Settings > Obscura Web Engine`):**
+  - **Engine Mode:**
+    - `Auto (Remote -> Local Stealth)`: Uses your configured remote Obscura endpoint first and falls back to on-device stealth rendering if remote is unconfigured or unreachable.
+    - `On-Device Stealth V8`: Renders pages locally in an ephemeral, isolated WebView that clears cookies/cache, applies stealth fingerprint masking, blocks known tracker/ad hosts, checks redirects, and converts the live DOM to clean Markdown.
+    - `Remote Obscura CDP`: Connects directly over WebSocket or HTTP to Obscura Cloud (`wss://api.obscura.sh/cdp`) or a self-hosted Obscura instance (`ws://10.0.2.2:9222`, etc.).
+  - **Remote URL & Token:** Optionally enter your remote CDP/HTTP URL and Obscura API token (stored encrypted in Android Keystore).
+  - **Privacy Toggles:** Enable or disable **Stealth Fingerprint Masking** and **Block Trackers & Ads**.
+  - **Live Verification:** Enter any URL in **Verify Obscura Fetch URL** and tap **Test Fetch** to preview extracted Markdown before using it in an agent run.
+
+### 10. Model Context Protocol (MCP) Servers
+Connect external MCP tool and resource servers directly into Agent Studio's live tool registry.
+
+- **Add and Sync a Server (`Settings > MCP Servers > Manage`):**
+  - Tap **Add MCP** or pick a quick preset (**Obscura MCP**, **Remote MCP (HTTPS)**, or **Local Dev MCP** at `http://10.0.2.2:8080/mcp`).
+  - Enter the server **Name**, **URL**, **Transport** (`Auto`, `Streamable HTTP`, or `HTTP + SSE`), optional **Auth Header Name** (default `Authorization`), and **Bearer / API Token** (stored encrypted in Keystore).
+  - Save the server to run `initialize` and discover tools (`tools/list`) and resources (`resources/list`).
+- **Use MCP Tools in Agent Runs:**
+  - Enabled server tools are automatically registered as `mcp__<server>__<tool>` with their full JSON Schema parameters preserved.
+  - When at least one MCP server is enabled, the `mcp_read_resource` tool is also registered so agents can list and read exposed MCP resources by URI.
+  - Toggle any server on/off, trigger **Sync**, or delete it at any time without restarting the app.
+
+### 11. Files, Shell Sandbox, JS Runner, HTML5 Preview, and OCR
+Open **Drawer > Files & Shell Sandbox** (or **Settings > Files & Shell Sandbox**):
+
+- **Workspace File Manager:** Filter and search workspace, report, HTML app, download, and GitHub-pulled files; preview contents; export via Android Storage Access Framework; share; or delete files.
+- **JavaScript Sandbox:** Run standalone JavaScript expressions/scripts directly on-device and inspect console/return output.
+- **Shell Sandbox:** Execute shell commands scoped strictly inside the app's `Agent Studio` workspace directory (with guardrails blocking external system/sdcard paths and dynamic code loading).
+- **HTML5 Micro-App Preview:** Any interactive HTML/CSS/JS app created by `generate_html_app` (or saved as `.html`) can be previewed directly inside the app's sandboxed WebView dialog.
+- **On-Device OCR:** Pick an image using Android's zero-permission Photo Picker to extract text locally with ML Kit Text Recognition (`ocr_extract`).
+
+### 12. Glass UI Appearance and Navigation
+- **Navigation Drawer & Adaptive Layout:** Swipe from the left or tap the drawer button to jump between top-level panels (**Chats**, **Workspace**, **GitHub**, **Settings**) and utility screens (**Local Context**, **Skills Library**, **Files & Shell Sandbox**, **Activity & Execution Logs**, **AI Providers & Web Auth**). Screens wider than `700dp` automatically switch to a side `NavigationRail`.
+- **Theme Palettes (`Settings > Glass UI & Appearance`):** Choose between **Follow System**, **Light**, **Dark**, and **Pure Black** (OLED).
+- **Glass Controls:** Toggle **Ambient Glass Blur** (powered by Haze real-time backdrop blur) and adjust the **Surface Translucency** slider (`55%` to `95%`).
+
+### 13. Activity Logs and Token Usage Accounting
+- **Activity Screen (`Drawer > Activity & Execution Logs`):** Inspect active task plans, step statuses, tool timelines, and execution logs across runs.
+- **Token Usage (`Providers & Endpoints` or `Settings > Token Usage`):** Track API-reported and estimated input, thinking/reasoning, and output tokens broken down per provider and per model.
+
+---
+
+## Architecture and Internals
+
+### Integrated Tools (31 Built-In + Dynamic MCP Tools)
 
 | Category | Available Tools |
 | :--- | :--- |
-| **Shell & System** | `run_shell` |
-| **Web & Research** | `web_search`, `fetch_webpage`, `generate_report` |
-| **File System** | `read_document`, `analyze_pdf`, `create_file`, `list_workspace_files` |
-| **Code & Preview** | `run_javascript`, `generate_html_app` |
+| **Shell and System** | `run_shell`, `zip_archive`, `ip_lookup`, `http_curl` |
+| **Web and Obscura Research** | `web_search`, `fetch_webpage`, `obscura_scrape`, `generate_report` |
+| **File System and OCR** | `read_document`, `analyze_pdf`, `ocr_extract`, `create_file`, `list_workspace_files` |
+| **Code and Preview** | `run_javascript`, `generate_html_app` |
+| **GitHub** | `github_list_repos`, `github_list_files`, `github_read_file`, `github_pull_repo`, `github_push_commit`, `github_create_branch`, `github_create_pull_request`, `github_repo_activity` |
 | **Android OS** | `open_url`, `open_app`, `share_content`, `clipboard_access`, `create_notification`, `accessibility_interact` |
-| **Productivity** | `manage_task_list`, `save_memory` |
+| **Productivity and Memory** | `manage_task_list`, `save_memory` |
+| **MCP (Dynamic)** | `mcp_read_resource`, plus `mcp__<server>__<tool>` for all synced MCP servers |
 
-> *Note: Tool availability depends on granted Android permissions, device OEM restrictions, and whether your chosen model supports tool/function calling.*
+*Note: Tool availability depends on Raw Chat vs. Agent Tools mode, active Agent profile allowlists, granted Android permissions, and whether your chosen model supports tool/function calling.*
 
 ### Agent Execution Loop
+1. **Stage Context & Skills:** Injects only user-approved Local Context excerpts, matched/armed `SKILL.md` instructions, attached GitHub files, and optional Context Mate links.
+2. **Plan:** Generates a structured task plan when running in Agent Tools mode.
+3. **Act:** Invokes built-in Android tools or connected MCP server tools and captures structured results.
+4. **Evaluate & Recover:** Inspects tool output, handles errors with bounded retries, and updates execution logs.
+5. **Checkpoint or Finish:** Enforces max step/timeout limits, pauses for human approval when required by policy, or delivers the final Markdown response.
 
-1. **Understand:** Interprets the user's goal and identifies required outcomes.
-2. **Plan:** Breaks complex objectives into sequential or dependent subtasks.
-3. **Act:** Invokes Android-side tools and captures structured outputs.
-4. **Evaluate:** Inspects tool responses to determine next steps or error recovery.
-5. **Checkpoint / Finish:** Continues within step/timeout limits, pauses for user approval (based on policy), or delivers the final result.
+### Storage and Memory Layers
 
-The controller enforces configurable retry ceilings, per-step timeouts, approval gates, and graceful exception handling.
-
-### Memory Architecture
-
-| Layer | Scope & Persistence |
+| Layer | Scope and Persistence |
 | :--- | :--- |
-| **Short-Term Memory** | Active conversation window and immediate tool outputs. |
-| **Task Memory** | Multi-step plans, subtask states, progress logs, and execution summaries. |
-| **Long-Term Memory** | User-approved facts and preferences stored persistently via Room. |
-
-### Provider Configuration
-
-Agent Studio works with any standard OpenAI-compatible `/chat/completions` HTTPS API:
-
-- **Base URL:** Your provider or local/self-hosted gateway URL (e.g., OpenRouter, Groq, Ollama via tunnel, OpenAI, Anthropic-compatible proxies).
-- **Model ID:** Target model identifier.
-- **API Key:** Stored encrypted on-device.
-
-*An embedded HTTPS WebView session bridge is also included for supported web flows (note: tool-calling capabilities via web sessions may differ from direct API endpoints).*
+| **Local Context (`/local_context/`)** | User-owned Markdown files indexed with SQLite FTS5/4 for selective excerpt staging. |
+| **Skills (`/skills/`)** | Local `SKILL.md` modules with YAML-style frontmatter triggers and instructions. |
+| **Short-Term Memory** | Active conversation thread messages and immediate tool outputs in Room. |
+| **Task Memory** | Multi-step plans, subtasks, and execution logs stored in Room. |
+| **Context Mate & Long-Term Memory** | Opt-in cross-chat linking for the active model ID plus Room-persisted long-term facts. |
 
 ---
 
@@ -118,45 +250,27 @@ Agent Studio works with any standard OpenAI-compatible `/chat/completions` HTTPS
 | Layer | Technology |
 | :--- | :--- |
 | **Language** | Kotlin |
-| **UI & Design** | Jetpack Compose + Material 3 |
-| **Networking** | OkHttp |
+| **UI and Design** | Jetpack Compose + Material 3 + Haze (Glass Blur) + Phosphor Icons |
+| **Networking** | OkHttp (REST, SSE, WebSockets/CDP) |
 | **Serialization** | `kotlinx.serialization` |
-| **Local Storage** | Room Database |
+| **Local Storage** | Room Database, DataStore Preferences, SQLite FTS5/4, File Storage |
 | **Background Execution** | WorkManager |
 | **Security** | Android Keystore (`AES-GCM`) |
-| **Device Automation** | Android Accessibility Service & WebView |
+| **Web, OCR, and Automation** | Ephemeral WebView (Obscura Local Stealth & Web Bridge), ML Kit Text Recognition, Android Accessibility Service |
 
 ---
 
-## Getting Started
+## Security, Privacy, and Permissions
 
-### 1. Requirements
-- **OS:** Android 7.0 (API 24) or higher.
-- **Network:** Internet access for remote LLM endpoints and web tools.
-- **Credentials:** An OpenAI-compatible API endpoint and key (or supported web-session login).
+Safety controls are built into the runtime:
 
-### 2. Installation
-1. Go to [**Latest Releases**](https://github.com/smashsus/agent-studio/releases/latest) and download the `.apk` asset.
-2. Open the APK on your device and approve *"Install unknown apps"* for your browser or file manager if prompted.
+- **Encrypted Credentials:** Provider API keys, GitHub tokens, Obscura tokens, and MCP server tokens are encrypted at rest with **Android Keystore (`AES-GCM`)** and are never exposed in model prompts or tool output.
+- **Sandboxed Shell & Files:** `run_shell` runs under the app's unprivileged Android UID inside its scoped workspace directory, blocking external `/sdcard` or `/system` traversal and dynamic code loading.
+- **Opt-In Accessibility:** UI automation requires explicit user activation in Android Accessibility Settings and excludes password-masked fields.
+- **Transport Guardrails:** External API, Obscura, and MCP connections require HTTPS/WSS, permitting plaintext `http://` or `ws://` only for explicit local/LAN development hosts (`localhost`, `127.0.0.1`, `10.0.2.2`, `192.168.*`, `.local`).
+- **Least-Privilege Media & Storage:** Document and skill import/export uses Android's Storage Access Framework, and OCR image selection uses the zero-permission Android Photo Picker.
 
-### 3. Quick Setup
-1. Open **Agent Studio** and navigate to provider settings.
-2. Select a preset or enter your **Base URL**, **Model ID**, and **API Key**.
-3. Choose an execution policy (**Strict**, **Balanced**, or **Autonomous**).
-4. Grant optional permissions (Notifications, Accessibility Service) only if you intend to use those specific tools.
-
----
-
-## Security, Privacy & Permissions
-
-Because Agent Studio can execute commands and interact with device surfaces, safety controls are built into the runtime:
-
-- **Encrypted Credentials:** API keys are encrypted at rest using **Android Keystore (AES-GCM)** and are excluded from model prompts and shell environments.
-- **Sandboxed Shell:** `run_shell` executes strictly under the app's unprivileged Android UID within its scoped workspace, not with root privileges.
-- **Opt-In Accessibility:** UI interaction requires explicit activation in Android's Accessibility settings. Password-masked input fields are automatically excluded from inspection and interaction.
-- **Transport Security:** All external model API calls require HTTPS.
-
-> **Best Practice:** Autonomous agents can modify files and trigger external actions. Start with **Balanced** or **Strict** approval policies when testing unfamiliar models or prompts.
+> **Best Practice:** Autonomous agents can modify workspace files, call external MCP tools, and push GitHub changes when enabled. Start with **Balanced** or **Strict** autonomy and review staged context when testing new models or MCP servers.
 
 ---
 

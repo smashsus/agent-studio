@@ -24,14 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,6 +62,12 @@ import com.adamglin.phosphoricons.regular.Wrench
 import com.example.github.GitHubAuthState
 import com.example.settings.AutonomyLevel
 import com.example.ui.MainViewModel
+import com.example.ui.components.Fluent2Chip
+import com.example.ui.components.Fluent2Dialog
+import com.example.ui.components.Fluent2RadioButton
+import com.example.ui.components.Fluent2Slider
+import com.example.ui.components.Fluent2Switch
+import com.example.ui.components.Fluent2TextField
 import com.example.ui.components.McpManagerSheet
 import com.example.ui.components.ObscuraConfigDialog
 import com.example.ui.components.SwissDivider
@@ -173,7 +172,7 @@ fun SettingsScreen(
                         description = "Clean chat without automatic memory, skill, or tool injection",
                         currentValue = if (settings.rawChatMode) "Raw Chat active" else "Agent Tools active",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.rawChatMode,
                                 onCheckedChange = { viewModel.setRawChatMode(it) },
                                 modifier = Modifier.testTag("settings_raw_chat_switch")
@@ -191,7 +190,7 @@ fun SettingsScreen(
                             "Manual staging only"
                         },
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.localContextAutoRetrieve,
                                 onCheckedChange = { enabled ->
                                     viewModel.setLocalContextPreferences(
@@ -213,7 +212,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = tokens.secondaryText
                         )
-                        Slider(
+                        Fluent2Slider(
                             value = contextBudgetSlider,
                             onValueChange = { contextBudgetSlider = it },
                             valueRange = 400f..4000f,
@@ -230,7 +229,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = tokens.secondaryText
                         )
-                        Slider(
+                        Fluent2Slider(
                             value = contextMaxDocsSlider,
                             onValueChange = { contextMaxDocsSlider = it },
                             valueRange = 1f..12f,
@@ -250,7 +249,7 @@ fun SettingsScreen(
                         description = "Activate matching enabled skills by trigger keywords; never injects all skills at once",
                         currentValue = if (settings.skillsAutoMatch) "Auto-match enabled" else "Manual arming only",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.skillsAutoMatch,
                                 onCheckedChange = { viewModel.setSkillsAutoMatch(it) },
                                 modifier = Modifier.testTag("settings_skills_auto_match_switch")
@@ -279,7 +278,8 @@ fun SettingsScreen(
                     ) {
                         ThemeMode.entries.forEach { mode ->
                             val selected = settings.themeMode == mode
-                            FilterChip(
+                            Fluent2Chip(
+                                label = mode.label,
                                 selected = selected,
                                 onClick = { viewModel.setThemeMode(mode) },
                                 leadingIcon = {
@@ -289,20 +289,7 @@ fun SettingsScreen(
                                             .clip(CircleShape)
                                             .background(mode.swatchColor)
                                     )
-                                },
-                                label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = tokens.surface2,
-                                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.16f),
-                                    selectedLabelColor = tokens.primaryAccent
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = selected,
-                                    borderColor = tokens.border,
-                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.65f)
-                                )
+                                }
                             )
                         }
                     }
@@ -312,7 +299,7 @@ fun SettingsScreen(
                         title = "Panel Blur",
                         description = "Translucent blur on supported panels",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.glassBlurEnabled,
                                 onCheckedChange = { viewModel.setGlassAppearance(it, glassTranslucencySlider) },
                                 modifier = Modifier.testTag("settings_glass_blur_switch")
@@ -328,7 +315,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = tokens.secondaryText
                         )
-                        Slider(
+                        Fluent2Slider(
                             value = glassTranslucencySlider,
                             onValueChange = { glassTranslucencySlider = it },
                             valueRange = 0.55f..0.95f,
@@ -428,7 +415,7 @@ fun SettingsScreen(
                         description = "Allow the agent to pull repos and push commits, branches, and PRs directly",
                         currentValue = if (settings.githubDirectAgentAccess) "Direct access enabled" else "Follows Autonomy Policy",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.githubDirectAgentAccess,
                                 onCheckedChange = { viewModel.setGitHubDirectAgentAccess(it) },
                                 modifier = Modifier.testTag("settings_github_direct_switch")
@@ -480,20 +467,18 @@ fun SettingsScreen(
                         description = "Used for compatible API endpoints",
                         currentValue = settings.modelId.ifBlank { "Not configured" }
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = modelIdInput,
                         onValueChange = { modelIdInput = it },
-                        label = { Text("Model ID") },
+                        label = "Model ID",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = baseUrlInput,
                         onValueChange = { baseUrlInput = it },
-                        label = { Text("Base URL (HTTPS or http://localhost:3001/v1)") },
+                        label = "Base URL (HTTPS or http://localhost:3001/v1)",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
                     SwissPrimaryButton(
@@ -516,7 +501,7 @@ fun SettingsScreen(
                                 .padding(horizontal = SwissGeometry.cardPadding, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(
+                            Fluent2RadioButton(
                                 selected = settings.autonomyLevel == level,
                                 onClick = { viewModel.setAutonomyLevel(level) },
                                 modifier = Modifier.testTag("autonomy_${level.name.lowercase()}")
@@ -543,7 +528,7 @@ fun SettingsScreen(
                         currentValue = "${maxStepsSlider.roundToInt()} steps, ${retrySlider.roundToInt()} retries, ${timeoutSlider.roundToInt()}s timeout"
                     )
                     Text("Max Steps: ${maxStepsSlider.roundToInt()}", style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
-                    Slider(
+                    Fluent2Slider(
                         value = maxStepsSlider,
                         onValueChange = { maxStepsSlider = it },
                         valueRange = 2f..25f,
@@ -552,7 +537,7 @@ fun SettingsScreen(
                         }
                     )
                     Text("Retry Limit: ${retrySlider.roundToInt()}", style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
-                    Slider(
+                    Fluent2Slider(
                         value = retrySlider,
                         onValueChange = { retrySlider = it },
                         valueRange = 0f..5f,
@@ -561,7 +546,7 @@ fun SettingsScreen(
                         }
                     )
                     Text("Timeout: ${timeoutSlider.roundToInt()}s", style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
-                    Slider(
+                    Fluent2Slider(
                         value = timeoutSlider,
                         onValueChange = { timeoutSlider = it },
                         valueRange = 10f..120f,
@@ -582,7 +567,7 @@ fun SettingsScreen(
                         description = "Limit research tools to approved HTTPS domains",
                         currentValue = if (settings.restrictNetworkDomains) "Allowlist active" else "All HTTPS permitted",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.restrictNetworkDomains,
                                 onCheckedChange = { viewModel.setNetworkPolicy(it, domainsInput) }
                             )
@@ -593,11 +578,10 @@ fun SettingsScreen(
                             modifier = Modifier.padding(horizontal = SwissGeometry.cardPadding, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
+                            Fluent2TextField(
                                 value = domainsInput,
                                 onValueChange = { domainsInput = it },
-                                label = { Text("Allowed Domains (comma-separated)") },
-                                shape = RoundedCornerShape(SwissGeometry.radiusSmall),
+                                label = "Allowed Domains (comma-separated)",
                                 modifier = Modifier.fillMaxWidth()
                             )
                             SwissOutlinedButton(
@@ -636,7 +620,7 @@ fun SettingsScreen(
                         description = "Explicit consent required; reads non-password text only when requested",
                         currentValue = if (a11yConnected) "System service connected" else "System service inactive",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.accessibilityUserConsent,
                                 onCheckedChange = { viewModel.setAccessibilityConsent(it) },
                                 modifier = Modifier.testTag("accessibility_consent_switch")
@@ -681,7 +665,7 @@ fun SettingsScreen(
                         title = "Inject Long-Term Memory",
                         description = "Include approved Room facts when Agent Tools Mode is active",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.longTermMemoryEnabled,
                                 onCheckedChange = { viewModel.setMemoryPreferences(it, settings.autoSummarizeTasks) }
                             )
@@ -693,7 +677,7 @@ fun SettingsScreen(
                         title = "Auto-Save Task Summaries",
                         description = "Store completed agent outcomes in Task Memory",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.autoSummarizeTasks,
                                 onCheckedChange = { viewModel.setMemoryPreferences(settings.longTermMemoryEnabled, it) }
                             )
@@ -706,7 +690,7 @@ fun SettingsScreen(
                         description = "Optionally include context from at least the last ${settings.contextMateChatCount} chats using the same model",
                         currentValue = if (settings.contextMateEnabled) "Last ${settings.contextMateChatCount} chats" else "Disabled",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.contextMateEnabled,
                                 onCheckedChange = {
                                     viewModel.setContextMatePreferences(it, settings.contextMateChatCount)
@@ -725,16 +709,10 @@ fun SettingsScreen(
                         ) {
                             listOf(10, 15, 20, 25).forEach { count ->
                                 val selected = settings.contextMateChatCount == count
-                                FilterChip(
+                                Fluent2Chip(
+                                    label = "Last $count chats",
                                     selected = selected,
-                                    onClick = { viewModel.setContextMatePreferences(true, count) },
-                                    label = { Text("Last $count chats", style = MaterialTheme.typography.labelSmall) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = tokens.surface2,
-                                        selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                        selectedLabelColor = tokens.primaryAccent
-                                    )
+                                    onClick = { viewModel.setContextMatePreferences(true, count) }
                                 )
                             }
                         }
@@ -771,7 +749,7 @@ fun SettingsScreen(
                             description = tool.description,
                             currentValue = "${tool.category}, ${tool.riskLevel.label}",
                             trailing = {
-                                Switch(
+                                Fluent2Switch(
                                     checked = enabled,
                                     onCheckedChange = { viewModel.setToolEnabled(tool.name, it) }
                                 )
@@ -807,10 +785,8 @@ fun SettingsScreen(
     }
 
     if (showClearDataDialog) {
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { showClearDataDialog = false },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text("Clear Local Data?", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 Text(

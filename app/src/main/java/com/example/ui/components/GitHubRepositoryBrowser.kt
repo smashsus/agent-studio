@@ -21,15 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -282,7 +277,7 @@ fun GitHubRepositoryBrowser(
                                 color = tokens.secondaryText
                             )
                         }
-                        Switch(
+                        Fluent2Switch(
                             checked = directAgentAccess,
                             onCheckedChange = onToggleDirectAgentAccess,
                             modifier = Modifier.testTag("github_direct_agent_switch")
@@ -438,13 +433,13 @@ fun GitHubRepositoryBrowser(
                                     )
                                 }
                             }
-                            DropdownMenu(
+                            Fluent2DropdownMenu(
                                 expanded = branchMenuExpanded,
                                 onDismissRequest = { branchMenuExpanded = false }
                             ) {
                                 branches.forEach { br ->
-                                    DropdownMenuItem(
-                                        text = { Text(br.name) },
+                                    Fluent2DropdownItem(
+                                        text = br.name,
                                         onClick = {
                                             branchMenuExpanded = false
                                             onSelectBranch(br.name)
@@ -478,11 +473,10 @@ fun GitHubRepositoryBrowser(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf("Files", "README", "Commits", "Issues & PRs").forEachIndexed { idx, label ->
-                            FilterChip(
+                            Fluent2Chip(
+                                label = label,
                                 selected = activeRepoTab == idx,
-                                onClick = { activeRepoTab = idx },
-                                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                                shape = RoundedCornerShape(10.dp)
+                                onClick = { activeRepoTab = idx }
                             )
                         }
                     }
@@ -499,11 +493,10 @@ fun GitHubRepositoryBrowser(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         repos.take(10).forEach { r ->
-                            FilterChip(
+                            Fluent2Chip(
+                                label = r.name,
                                 selected = r.id == repo.id,
-                                onClick = { onSelectRepo(r) },
-                                label = { Text(r.name, style = MaterialTheme.typography.labelSmall) },
-                                shape = RoundedCornerShape(10.dp)
+                                onClick = { onSelectRepo(r) }
                             )
                         }
                     }
@@ -555,7 +548,7 @@ fun GitHubRepositoryBrowser(
                                             color = tokens.primaryAccent
                                         )
                                     }
-                                    Checkbox(
+                                    Fluent2Checkbox(
                                         checked = isSelectedForContext,
                                         onCheckedChange = { onToggleFileContext(hit.path) }
                                     )
@@ -710,17 +703,11 @@ fun GitHubRepositoryBrowser(
                                                     modifier = Modifier.padding(end = 4.dp)
                                                 )
                                             }
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .defaultMinSize(minWidth = SwissGeometry.minTouchTarget, minHeight = SwissGeometry.minTouchTarget)
-                                            ) {
-                                                Checkbox(
-                                                    checked = isSelected,
-                                                    onCheckedChange = { onToggleFileContext(entry.path) },
-                                                    modifier = Modifier.testTag("github_select_context_${entry.name}")
-                                                )
-                                            }
+                                            Fluent2Checkbox(
+                                                checked = isSelected,
+                                                onCheckedChange = { onToggleFileContext(entry.path) },
+                                                modifier = Modifier.testTag("github_select_context_${entry.name}")
+                                            )
                                         }
                                     }
                                 }

@@ -17,13 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +48,9 @@ import com.adamglin.phosphoricons.regular.Trash
 import com.example.database.MemoryEntryEntity
 import com.example.memory.MemoryLayer
 import com.example.ui.MainViewModel
+import com.example.ui.components.Fluent2Dialog
+import com.example.ui.components.Fluent2Switch
+import com.example.ui.components.Fluent2TextField
 import com.example.ui.components.SwissBadge
 import com.example.ui.components.SwissDivider
 import com.example.ui.components.SwissEmptyState
@@ -419,7 +419,7 @@ private fun MemoryEntryCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = if (entry.userApproved) tokens.success else tokens.mutedText
             )
-            Switch(checked = entry.userApproved, onCheckedChange = { onToggleApproved() })
+            Fluent2Switch(checked = entry.userApproved, onCheckedChange = { onToggleApproved() })
         }
     }
 }
@@ -438,16 +438,14 @@ private fun MemoryEditDialog(
     var content by remember { mutableStateOf(initialContent) }
     var category by remember { mutableStateOf(initialCategory) }
 
-    AlertDialog(
+    Fluent2Dialog(
         onDismissRequest = onDismiss,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusDialog),
         title = { Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, singleLine = true)
-                OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text("Title / Key") }, singleLine = true)
-                OutlinedTextField(value = content, onValueChange = { content = it }, label = { Text("Content") }, minLines = 3)
+                Fluent2TextField(value = category, onValueChange = { category = it }, label = "Category", singleLine = true)
+                Fluent2TextField(value = key, onValueChange = { key = it }, label = "Title / Key", singleLine = true)
+                Fluent2TextField(value = content, onValueChange = { content = it }, label = "Content", minLines = 3)
             }
         },
         confirmButton = {

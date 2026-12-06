@@ -23,19 +23,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +65,6 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentManagerSheet(
     agents: List<AgentProfile>,
@@ -97,7 +89,6 @@ fun AgentManagerSheet(
     onUninstallAgent: (String) -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by rememberSaveable { mutableStateOf(0) } // 0 = Installed, 1 = Install / Catalog
     var editingAgent by remember { mutableStateOf<AgentProfile?>(null) }
     var showCreateAgentDialog by remember { mutableStateOf(false) }
@@ -106,12 +97,7 @@ fun AgentManagerSheet(
     val installedAgents = remember(agents) { agents.filter { it.isInstalled } }
     val catalogAgents = remember(agents) { agents.filter { !it.isInstalled } }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        contentColor = tokens.primaryText
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -154,35 +140,16 @@ fun AgentManagerSheet(
                     "Catalog (${catalogAgents.size})"
                 ).forEachIndexed { idx, label ->
                     val selected = selectedTab == idx
-                    FilterChip(
+                    Fluent2Chip(
+                        label = label,
                         selected = selected,
-                        onClick = { selectedTab = idx },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = tokens.surface2,
-                            selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                            selectedLabelColor = tokens.primaryAccent
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            borderColor = tokens.border.copy(alpha = 0.55f),
-                            selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.55f)
-                        )
+                        onClick = { selectedTab = idx }
                     )
                 }
-                FilterChip(
+                Fluent2Chip(
+                    label = "Import MD/JSON",
                     selected = false,
-                    onClick = { showImportSpecDialog = true },
-                    label = { Text("Import MD/JSON", style = MaterialTheme.typography.labelSmall) },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = FilterChipDefaults.filterChipColors(containerColor = tokens.surface2),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = false,
-                        borderColor = tokens.border.copy(alpha = 0.55f)
-                    )
+                    onClick = { showImportSpecDialog = true }
                 )
             }
 
@@ -391,10 +358,8 @@ private fun AgentEditorDialog(
         mutableStateOf(initial?.allowedTools.orEmpty())
     }
 
-    AlertDialog(
+    Fluent2Dialog(
         onDismissRequest = onDismiss,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusDialog),
         title = {
             Text(
                 text = if (initial == null) "Install Custom Agent" else "Edit ${initial.handle}",
@@ -410,28 +375,25 @@ private fun AgentEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                Fluent2TextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Agent Name") },
+                    label = "Agent Name",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = handle,
                     onValueChange = { handle = it },
-                    label = { Text("Handle (e.g. @reviewer)") },
+                    label = "Handle (e.g. @reviewer)",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description") },
+                    label = "Description",
                     maxLines = 2,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (providers.isNotEmpty()) {
@@ -446,37 +408,33 @@ private fun AgentEditorDialog(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(
+                        Fluent2Chip(
+                            label = "Active Default",
                             selected = preferredProviderId.isBlank(),
-                            onClick = { preferredProviderId = "" },
-                            label = { Text("Active Default", style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp)
+                            onClick = { preferredProviderId = "" }
                         )
                         providers.forEach { prov ->
-                            FilterChip(
+                            Fluent2Chip(
+                                label = prov.name,
                                 selected = preferredProviderId == prov.id,
-                                onClick = { preferredProviderId = prov.id },
-                                label = { Text(prov.name, style = MaterialTheme.typography.labelSmall) },
-                                shape = RoundedCornerShape(8.dp)
+                                onClick = { preferredProviderId = prov.id }
                             )
                         }
                     }
                 }
-                OutlinedTextField(
+                Fluent2TextField(
                     value = preferredModel,
                     onValueChange = { preferredModel = it },
-                    label = { Text("Override Model ID (optional)") },
+                    label = "Override Model ID (optional)",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = systemPrompt,
                     onValueChange = { systemPrompt = it },
-                    label = { Text("System Instructions / Persona") },
+                    label = "System Instructions / Persona",
                     minLines = 3,
                     maxLines = 6,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -491,7 +449,8 @@ private fun AgentEditorDialog(
                         Triple("Custom Set", !disableAllTools && useCustomTools, 1),
                         Triple("Chat Only", disableAllTools, 2)
                     ).forEach { (label, selected, mode) ->
-                        FilterChip(
+                        Fluent2Chip(
+                            label = label,
                             selected = selected,
                             onClick = {
                                 when (mode) {
@@ -499,9 +458,7 @@ private fun AgentEditorDialog(
                                     1 -> { disableAllTools = false; useCustomTools = true }
                                     2 -> { disableAllTools = true; useCustomTools = false }
                                 }
-                            },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp)
+                            }
                         )
                     }
                 }
@@ -513,19 +470,13 @@ private fun AgentEditorDialog(
                     ) {
                         allTools.forEach { tool ->
                             val picked = tool.name in selectedTools
-                            FilterChip(
+                            Fluent2Chip(
+                                label = tool.name,
                                 selected = picked,
                                 onClick = {
                                     selectedTools = if (picked) selectedTools - tool.name
                                     else selectedTools + tool.name
-                                },
-                                label = {
-                                    Text(
-                                        text = tool.name,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily)
-                                    )
-                                },
-                                shape = RoundedCornerShape(8.dp)
+                                }
                             )
                         }
                     }
@@ -565,10 +516,8 @@ private fun AgentSpecImportDialog(
     val tokens = LocalSwissTokens.current
     var rawSpec by rememberSaveable { mutableStateOf("") }
 
-    AlertDialog(
+    Fluent2Dialog(
         onDismissRequest = onDismiss,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusDialog),
         title = { Text("Import Agent Definition", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -577,17 +526,12 @@ private fun AgentSpecImportDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.secondaryText
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = rawSpec,
                     onValueChange = { rawSpec = it },
-                    placeholder = {
-                        Text(
-                            "---\nname: Debugger\nhandle: @debug\ntools: [run_shell, read_document]\n---\nFocus on root-cause analysis."
-                        )
-                    },
+                    placeholder = "---\nname: Debugger\nhandle: @debug\ntools: [run_shell, read_document]\n---\nFocus on root-cause analysis.",
                     minLines = 6,
                     maxLines = 10,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -605,7 +549,6 @@ private fun AgentSpecImportDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelSelectorSheet(
     providers: List<SavedProviderProfile>,
@@ -620,7 +563,6 @@ fun ModelSelectorSheet(
     onOpenEndpoints: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var customModelInput by rememberSaveable { mutableStateOf("") }
 
@@ -640,12 +582,7 @@ fun ModelSelectorSheet(
         else rawModels.filter { it.contains(q, ignoreCase = true) }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        contentColor = tokens.primaryText
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -710,22 +647,10 @@ fun ModelSelectorSheet(
                 ) {
                     providers.forEach { prov ->
                         val selected = prov.id == activeProvider?.id
-                        FilterChip(
+                        Fluent2Chip(
+                            label = prov.name,
                             selected = selected,
-                            onClick = { onActivateProvider(prov.id) },
-                            label = { Text(prov.name, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = tokens.surface2,
-                                selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                selectedLabelColor = tokens.primaryAccent
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = tokens.border.copy(alpha = 0.55f),
-                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.55f)
-                            )
+                            onClick = { onActivateProvider(prov.id) }
                         )
                     }
                 }
@@ -743,12 +668,11 @@ fun ModelSelectorSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                Fluent2TextField(
                     value = customModelInput,
                     onValueChange = { customModelInput = it },
-                    label = { Text("Add or set custom Model ID") },
+                    label = "Add or set custom Model ID",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.weight(1f)
                 )
                 SwissPrimaryButton(
@@ -867,10 +791,8 @@ fun ProviderEditorDialog(
     var modelList by rememberSaveable { mutableStateOf(initial?.modelIds.orEmpty()) }
     var extraModelInput by rememberSaveable { mutableStateOf("") }
 
-    AlertDialog(
+    Fluent2Dialog(
         onDismissRequest = onDismiss,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusDialog),
         title = {
             Text(
                 text = if (initial == null) "Connect Provider" else "Edit ${initial.name}",
@@ -894,34 +816,31 @@ fun ProviderEditorDialog(
                 ) {
                     ProviderRegistryStore.builtInPresets.forEach { preset ->
                         val selected = baseUrlInput.trimEnd('/') == preset.baseUrl.trimEnd('/')
-                        FilterChip(
+                        Fluent2Chip(
+                            label = preset.name,
                             selected = selected,
                             onClick = {
                                 if (nameInput.isBlank() || initial == null) nameInput = preset.name
                                 baseUrlInput = preset.baseUrl
                                 modelIdInput = preset.defaultModelId
                                 modelList = (preset.suggestedModels + modelList).distinct()
-                            },
-                            label = { Text(preset.name, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp)
+                            }
                         )
                     }
                 }
 
-                OutlinedTextField(
+                Fluent2TextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
-                    label = { Text("Provider Name (e.g. FreeLLMAPI or Fasfas AI)") },
+                    label = "Provider Name (e.g. FreeLLMAPI or Fasfas AI)",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = baseUrlInput,
                     onValueChange = { baseUrlInput = it },
-                    label = { Text("Base URL (HTTPS or http://localhost:3001/v1)") },
+                    label = "Base URL (HTTPS or http://localhost:3001/v1)",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
                 val isFreeLlmApi = baseUrlInput.contains("freellmapi", ignoreCase = true) ||
@@ -943,32 +862,26 @@ fun ProviderEditorDialog(
                         )
                     }
                 }
-                OutlinedTextField(
+                Fluent2TextField(
                     value = apiKeyInput,
                     onValueChange = { apiKeyInput = it },
-                    label = {
-                        Text(
-                            when {
-                                hasExistingKey && initial != null -> "API Key saved (leave blank to keep)"
-                                isLocalHost -> "API Key (unified freellmapi key or blank if local open)"
-                                else -> "API Key (Bearer token)"
-                            }
-                        )
+                    label = when {
+                        hasExistingKey && initial != null -> "API Key saved (leave blank to keep)"
+                        isLocalHost -> "API Key (unified freellmapi key or blank if local open)"
+                        else -> "API Key (Bearer token)"
                     },
                     leadingIcon = {
-                        Icon(PhosphorIcons.Regular.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(PhosphorIcons.Regular.Key, contentDescription = null, tint = tokens.secondaryText, modifier = Modifier.size(18.dp))
                     },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = modelIdInput,
                     onValueChange = { modelIdInput = it },
-                    label = { Text("Default Model ID (e.g. auto:smart or glm-5.3-flash)") },
+                    label = "Default Model ID (e.g. auto:smart or glm-5.3-flash)",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -978,12 +891,11 @@ fun ProviderEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = extraModelInput,
                         onValueChange = { extraModelInput = it },
-                        label = { Text("Add Model ID to list") },
+                        label = "Add Model ID to list",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.weight(1f)
                     )
                     SwissOutlinedButton(
@@ -1012,25 +924,20 @@ fun ProviderEditorDialog(
                     ) {
                         modelList.forEach { id ->
                             val isPrimary = id == modelIdInput.trim()
-                            FilterChip(
+                            Fluent2Chip(
+                                label = id,
                                 selected = isPrimary,
                                 onClick = { modelIdInput = id },
-                                label = {
-                                    Text(
-                                        id,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily)
-                                    )
-                                },
                                 trailingIcon = {
                                     Icon(
                                         imageVector = PhosphorIcons.Regular.X,
                                         contentDescription = "Remove $id",
+                                        tint = if (isPrimary) tokens.primaryAccent else tokens.mutedText,
                                         modifier = Modifier
                                             .size(14.dp)
                                             .clickable { modelList = modelList.filterNot { it == id } }
                                     )
-                                },
-                                shape = RoundedCornerShape(8.dp)
+                                }
                             )
                         }
                     }

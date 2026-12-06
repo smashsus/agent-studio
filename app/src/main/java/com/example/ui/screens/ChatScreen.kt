@@ -109,6 +109,7 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
+import com.example.ui.theme.glassChromeBlur
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -400,7 +401,7 @@ fun ChatScreen(
                     shape = CircleShape,
                     color = tokens.surface1,
                     border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
-                    shadowElevation = 0.dp,
+                    shadowElevation = if (tokens.isDark) 0.dp else 6.dp,
                     modifier = Modifier.size(38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -695,7 +696,7 @@ private fun ChatTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.surface1)
+            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
     ) {
         Row(
             modifier = Modifier
@@ -778,19 +779,11 @@ private fun ChatTopBar(
                         modifier = Modifier.horizontalScroll(rememberScrollState())
                     ) {
                         Surface(
-                            color = if (rawChatMode) {
-                                tokens.primaryAccent.copy(alpha = 0.12f)
-                            } else {
-                                tokens.secondaryAccent.copy(alpha = 0.12f)
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(
-                                SwissGeometry.borderWidth,
-                                if (rawChatMode) tokens.primaryAccent.copy(alpha = 0.35f)
-                                else tokens.secondaryAccent.copy(alpha = 0.35f)
-                            ),
+                            color = tokens.brandTint,
+                            shape = CircleShape,
+                            border = BorderStroke(SwissGeometry.borderWidth, tokens.brandBorder),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(CircleShape)
                                 .clickable(onClick = onToggleRawChatMode)
                                 .testTag("chat_raw_mode_toggle")
                         ) {
@@ -798,9 +791,9 @@ private fun ChatTopBar(
                                 text = if (rawChatMode) "Raw Chat" else "Agent Tools",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (rawChatMode) tokens.primaryAccent else tokens.secondaryAccent,
+                                color = tokens.primaryAccent,
                                 maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
 
@@ -1100,10 +1093,11 @@ private fun EmptyChatConversationState(
             suggestions.forEach { suggestion ->
                 Surface(
                     color = tokens.surface1,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(SwissGeometry.radiusStandard),
                     border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
+                    shadowElevation = if (tokens.isDark) 0.dp else 1.dp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
                         .clickable { onSelectSuggestion(suggestion) }
                 ) {
                     Text(

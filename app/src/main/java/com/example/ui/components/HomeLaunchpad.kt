@@ -95,12 +95,13 @@ fun HomeWelcomeSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SwissGeometry.sectionSpacing)
     ) {
-        // Hero Card
+        // Fluent 2 Hero Workspace Card
         Surface(
             color = tokens.surface1,
             shape = GlassShapes.large,
             border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
             tonalElevation = 0.dp,
+            shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -131,20 +132,25 @@ fun HomeWelcomeSection(
                     } else {
                         modelId.ifBlank { "Set Model ID" }
                     }
+                    val isMissingModel = preferredMode != ProviderMode.WEB_SESSION && modelId.isBlank()
                     Surface(
-                        color = (if (preferredMode != ProviderMode.WEB_SESSION && modelId.isBlank()) tokens.warning else tokens.primaryAccent).copy(alpha = 0.10f),
-                        shape = RoundedCornerShape(8.dp),
+                        color = if (isMissingModel) tokens.warning.copy(alpha = 0.12f) else tokens.brandTint,
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isMissingModel) tokens.warning.copy(alpha = 0.45f) else tokens.brandBorder
+                        ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(CircleShape)
                             .clickable(onClick = onOpenModels)
                             .testTag("home_hero_model_badge")
                     ) {
                         Text(
                             text = heroModelBadge,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = if (preferredMode != ProviderMode.WEB_SESSION && modelId.isBlank()) tokens.warning else tokens.primaryAccent,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isMissingModel) tokens.warning else tokens.primaryAccent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -383,6 +389,7 @@ private fun LaunchpadTileCard(
         shape = GlassShapes.large,
         border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         tonalElevation = 0.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
         modifier = modifier
             .defaultMinSize(minHeight = 122.dp)
             .clip(GlassShapes.large)
@@ -441,6 +448,7 @@ private fun QuickNavTile(
     Surface(
         color = tokens.surface2,
         shape = GlassShapes.medium,
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         modifier = modifier
             .defaultMinSize(minHeight = 64.dp)
             .clip(GlassShapes.medium)
@@ -477,12 +485,13 @@ private fun RecentThreadRow(
 ) {
     val tokens = LocalSwissTokens.current
     Surface(
-        color = if (isActive) tokens.primaryAccent.copy(alpha = 0.06f) else tokens.surface1,
+        color = if (isActive) tokens.brandTint else tokens.surface1,
         shape = GlassShapes.large,
         border = BorderStroke(
             width = SwissGeometry.borderWidth,
-            color = if (isActive) tokens.primaryAccent.copy(alpha = 0.45f) else tokens.border
+            color = if (isActive) tokens.brandBorder else tokens.border
         ),
+        shadowElevation = if (tokens.isDark) 0.dp else 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = SwissGeometry.minTouchTarget)

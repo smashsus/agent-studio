@@ -18,16 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +44,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContextMateSheet(
     enabled: Boolean,
@@ -63,15 +56,9 @@ fun ContextMateSheet(
     onOpenConversation: (Long) -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val linked = bundle?.matchedChats.orEmpty()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        contentColor = tokens.primaryText
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,7 +95,7 @@ fun ContextMateSheet(
                         )
                     }
                 }
-                Switch(
+                Fluent2Switch(
                     checked = enabled,
                     onCheckedChange = onToggleEnabled,
                     modifier = Modifier.testTag("context_mate_sheet_switch")
@@ -154,21 +141,10 @@ fun ContextMateSheet(
                     ) {
                         listOf(10, 15, 20, 25).forEach { count ->
                             val selected = chatDepth == count
-                            FilterChip(
+                            Fluent2Chip(
+                                label = "Last $count",
                                 selected = selected,
-                                onClick = { onSelectChatDepth(count) },
-                                label = {
-                                    Text(
-                                        text = "Last $count",
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = tokens.surface1,
-                                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                    selectedLabelColor = tokens.primaryAccent
-                                )
+                                onClick = { onSelectChatDepth(count) }
                             )
                         }
                     }

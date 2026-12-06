@@ -20,15 +20,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +58,10 @@ import com.example.context.ContextCategory
 import com.example.context.ContextFileEntry
 import com.example.settings.TokenEstimator
 import com.example.ui.MainViewModel
+import com.example.ui.components.Fluent2Chip
+import com.example.ui.components.Fluent2Dialog
+import com.example.ui.components.Fluent2Switch
+import com.example.ui.components.Fluent2TextField
 import com.example.ui.components.SwissBadge
 import com.example.ui.components.SwissDivider
 import com.example.ui.components.SwissEmptyState
@@ -175,22 +174,10 @@ fun LocalContextScreen(
                 ) {
                     ContextCategory.entries.forEach { cat ->
                         val selected = selectedCategory == cat
-                        FilterChip(
+                        Fluent2Chip(
+                            label = cat.label,
                             selected = selected,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = tokens.surface2,
-                                selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                selectedLabelColor = tokens.primaryAccent
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = tokens.border,
-                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.6f)
-                            )
+                            onClick = { selectedCategory = cat }
                         )
                     }
                 }
@@ -216,7 +203,7 @@ fun LocalContextScreen(
                                 color = tokens.secondaryText
                             )
                         }
-                        Switch(
+                        Fluent2Switch(
                             checked = settings.localContextAutoRetrieve,
                             onCheckedChange = { enabled ->
                                 viewModel.setLocalContextPreferences(
@@ -309,10 +296,8 @@ fun LocalContextScreen(
 
     editingPath?.let { path ->
         val tokenEstimate = remember(editorText) { TokenEstimator.estimateTextTokens(editorText) }
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { editingPath = null },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = {
                 Column {
                     Text("Edit Markdown", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText)
@@ -324,13 +309,12 @@ fun LocalContextScreen(
                 }
             },
             text = {
-                OutlinedTextField(
+                Fluent2TextField(
                     value = editorText,
                     onValueChange = { editorText = it },
                     minLines = 10,
                     maxLines = 18,
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 220.dp, max = 380.dp)
@@ -357,10 +341,8 @@ fun LocalContextScreen(
         var fileName by remember { mutableStateOf("") }
         var bodyText by remember { mutableStateOf("") }
 
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { showCreateDialog = false },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text("New Context Markdown", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -378,28 +360,26 @@ fun LocalContextScreen(
                             ContextCategory.TEMP,
                             ContextCategory.ROOT
                         ).forEach { cat ->
-                            FilterChip(
+                            Fluent2Chip(
+                                label = cat.label,
                                 selected = newCategory == cat,
-                                onClick = { newCategory = cat },
-                                label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) }
+                                onClick = { newCategory = cat }
                             )
                         }
                     }
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = fileName,
                         onValueChange = { fileName = it },
-                        label = { Text("Filename (e.g., api_notes.md)") },
+                        label = "Filename (e.g., api_notes.md)",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = bodyText,
                         onValueChange = { bodyText = it },
-                        label = { Text("Initial Markdown content (optional)") },
+                        label = "Initial Markdown content (optional)",
                         minLines = 4,
                         maxLines = 8,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

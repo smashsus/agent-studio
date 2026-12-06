@@ -284,11 +284,7 @@ private fun GlassDrawerNavRow(item: GlassDrawerPanelItem) {
     val tokens = LocalSwissTokens.current
 
     val containerColor by animateColorAsState(
-        targetValue = if (item.isSelected) {
-            tokens.primaryAccent.copy(alpha = if (tokens.isDark) 0.14f else 0.09f)
-        } else {
-            Color.Transparent
-        },
+        targetValue = if (item.isSelected) tokens.surface2 else Color.Transparent,
         animationSpec = tween(SwissMotion.fadeDurationMs),
         label = "drawer_row_bg_${item.id}"
     )
@@ -303,43 +299,55 @@ private fun GlassDrawerNavRow(item: GlassDrawerPanelItem) {
             .clickable(onClick = item.onClick)
             .testTag(item.testTag)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = if (item.isSelected) item.selectedIcon else item.unselectedIcon,
-                contentDescription = item.label,
-                tint = if (item.isSelected) tokens.primaryAccent else tokens.secondaryText,
-                modifier = Modifier.size(19.dp)
-            )
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (item.isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (item.isSelected) tokens.primaryText else tokens.primaryText.copy(alpha = 0.90f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = item.subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.secondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (item.isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 2.dp)
+                        .size(width = 3.dp, height = 22.dp)
+                        .clip(CircleShape)
+                        .background(tokens.primaryAccent)
                 )
             }
-
-            if (!item.badgeText.isNullOrBlank()) {
-                SwissBadge(
-                    text = item.badgeText,
-                    textColor = if (item.isSelected) tokens.primaryAccent else tokens.secondaryText
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = if (item.isSelected) item.selectedIcon else item.unselectedIcon,
+                    contentDescription = item.label,
+                    tint = if (item.isSelected) tokens.primaryAccent else tokens.secondaryText,
+                    modifier = Modifier.size(19.dp)
                 )
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (item.isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (item.isSelected) tokens.primaryText else tokens.primaryText.copy(alpha = 0.90f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = item.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (!item.badgeText.isNullOrBlank()) {
+                    SwissBadge(
+                        text = item.badgeText,
+                        textColor = if (item.isSelected) tokens.primaryAccent else tokens.secondaryText
+                    )
+                }
             }
         }
     }

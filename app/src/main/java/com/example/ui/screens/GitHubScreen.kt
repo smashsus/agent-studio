@@ -15,14 +15,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,6 +48,10 @@ import com.adamglin.phosphoricons.regular.SignOut
 import com.example.github.GitHubAuthState
 import com.example.github.PendingGitHubWriteAction
 import com.example.ui.MainViewModel
+import com.example.ui.components.Fluent2Dialog
+import com.example.ui.components.Fluent2ProgressBar
+import com.example.ui.components.Fluent2Switch
+import com.example.ui.components.Fluent2TextField
 import com.example.ui.components.GitHubRepositoryBrowser
 import com.example.ui.components.SwissOutlinedButton
 import com.example.ui.components.SwissPrimaryButton
@@ -132,11 +132,7 @@ fun GitHubScreen(
         )
 
         if (isLoading) {
-            LinearProgressIndicator(
-                color = tokens.primaryAccent,
-                trackColor = tokens.surface3,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Fluent2ProgressBar(modifier = Modifier.fillMaxWidth())
         }
 
         when (val auth = authState) {
@@ -214,21 +210,19 @@ fun GitHubScreen(
     if (editingRemoteFile && selectedRepo != null && fileContent != null) {
         val repo = selectedRepo!!
         val target = fileContent!!
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { editingRemoteFile = false },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text("Edit ${target.path}", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = remoteCommitMessage,
                         onValueChange = { remoteCommitMessage = it },
-                        label = { Text("Commit message") },
+                        label = "Commit message",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = remoteEditContent,
                         onValueChange = { remoteEditContent = it },
                         minLines = 8,
@@ -272,31 +266,29 @@ fun GitHubScreen(
         var newBody by remember { mutableStateOf("") }
         var commitMsg by remember { mutableStateOf("Create file via Agent Studio") }
 
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { showCreateFileDialog = false },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text("Create File in $selectedBranch", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = newPath,
                         onValueChange = { newPath = it },
-                        label = { Text("Path (e.g., docs/notes.md)") },
+                        label = "Path (e.g., docs/notes.md)",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = commitMsg,
                         onValueChange = { commitMsg = it },
-                        label = { Text("Commit message") },
+                        label = "Commit message",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = newBody,
                         onValueChange = { newBody = it },
-                        label = { Text("File contents") },
+                        label = "File contents",
                         minLines = 5,
                         maxLines = 10,
                         modifier = Modifier.fillMaxWidth()
@@ -335,10 +327,8 @@ fun GitHubScreen(
         var branchName by remember { mutableStateOf("") }
         val baseSha = branches.firstOrNull { it.name == selectedBranch }?.commitSha.orEmpty()
 
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { showCreateBranchDialog = false },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text("Create Remote Branch", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,10 +337,10 @@ fun GitHubScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.secondaryText
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = branchName,
                         onValueChange = { branchName = it },
-                        label = { Text("New branch name") },
+                        label = "New branch name",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -388,38 +378,36 @@ fun GitHubScreen(
         var headBranch by remember { mutableStateOf(selectedBranch) }
         var baseBranch by remember { mutableStateOf(repo.defaultBranch) }
 
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { showCreatePrDialog = false },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text("Open Pull Request", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = prTitle,
                         onValueChange = { prTitle = it },
-                        label = { Text("PR Title") },
+                        label = "PR Title",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = headBranch,
                         onValueChange = { headBranch = it },
-                        label = { Text("Head branch (source)") },
+                        label = "Head branch (source)",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = baseBranch,
                         onValueChange = { baseBranch = it },
-                        label = { Text("Base branch (target)") },
+                        label = "Base branch (target)",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = prBody,
                         onValueChange = { prBody = it },
-                        label = { Text("Description") },
+                        label = "Description",
                         minLines = 3,
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
@@ -453,10 +441,8 @@ fun GitHubScreen(
 
     // Explicit User Confirmation Dialog for all Write Operations
     pendingWrite?.let { action ->
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { viewModel.dismissPendingGitHubWrite() },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -561,13 +547,12 @@ private fun GitHubSignInView(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.secondaryText
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = tokenInput,
                     onValueChange = { tokenInput = it },
-                    label = { Text("GitHub Token (github_pat_... or ghp_...)") },
+                    label = "GitHub Token (github_pat_... or ghp_...)",
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth().testTag("github_pat_input")
                 )
                 SwissPrimaryButton(
@@ -600,8 +585,9 @@ private fun GitHubSignInView(
                         color = tokens.secondaryText
                     )
                     Surface(
-                        color = tokens.primaryAccent.copy(alpha = 0.12f),
+                        color = tokens.brandTint,
                         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
+                        border = BorderStroke(SwissGeometry.borderWidth, tokens.brandBorder),
                         modifier = Modifier.fillMaxWidth().clickable { onCopyCode(authState.userCode) }
                     ) {
                         Text(
@@ -631,12 +617,11 @@ private fun GitHubSignInView(
                         )
                     }
                 } else {
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = oauthClientId,
                         onValueChange = { oauthClientId = it },
-                        label = { Text("GitHub OAuth App Client ID") },
+                        label = "GitHub OAuth App Client ID",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
@@ -649,7 +634,7 @@ private fun GitHubSignInView(
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.secondaryText
                         )
-                        Switch(checked = requestWriteScope, onCheckedChange = { requestWriteScope = it })
+                        Fluent2Switch(checked = requestWriteScope, onCheckedChange = { requestWriteScope = it })
                     }
                     SwissOutlinedButton(
                         text = "Start Device Flow",

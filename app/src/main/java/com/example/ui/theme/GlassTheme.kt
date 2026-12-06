@@ -66,9 +66,9 @@ data class GlassThemeConfig(
 }
 
 val GlassShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(12.dp),
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(12.dp),
     extraLarge = RoundedCornerShape(16.dp)
 )
@@ -76,7 +76,7 @@ val GlassShapes = Shapes(
 val GlassLightColorScheme: ColorScheme = lightColorScheme(
     primary = GlassLightPrimaryAccent,
     onPrimary = Color.White,
-    primaryContainer = GlassLightSurface2,
+    primaryContainer = GlassLightBrandTint,
     onPrimaryContainer = GlassLightPrimaryText,
     secondary = GlassLightSecondaryAccent,
     onSecondary = Color.White,
@@ -105,11 +105,11 @@ val GlassLightColorScheme: ColorScheme = lightColorScheme(
 
 val GlassDarkColorScheme: ColorScheme = darkColorScheme(
     primary = GlassDarkPrimaryAccent,
-    onPrimary = Color(0xFF091224),
-    primaryContainer = GlassDarkSurface2,
+    onPrimary = Color(0xFF041A30),
+    primaryContainer = GlassDarkBrandTint,
     onPrimaryContainer = GlassDarkPrimaryText,
     secondary = GlassDarkSecondaryAccent,
-    onSecondary = Color(0xFF091224),
+    onSecondary = Color(0xFF041A30),
     secondaryContainer = GlassDarkSurface3,
     onSecondaryContainer = GlassDarkPrimaryText,
     tertiary = GlassDarkSuccess,

@@ -19,20 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +65,6 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun McpManagerSheet(
     servers: List<McpServerConfig>,
@@ -94,17 +85,11 @@ fun McpManagerSheet(
     onDeleteServer: (String) -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editingServer by remember { mutableStateOf<McpServerConfig?>(null) }
     var presetForNew by remember { mutableStateOf<McpServerPreset?>(null) }
     var showServerDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        contentColor = tokens.primaryText
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -150,7 +135,8 @@ fun McpManagerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 McpManager.builtInPresets.forEach { preset ->
-                    FilterChip(
+                    Fluent2Chip(
+                        label = preset.name,
                         selected = false,
                         onClick = {
                             editingServer = null
@@ -161,15 +147,10 @@ fun McpManagerSheet(
                             Icon(
                                 imageVector = PhosphorIcons.Regular.PlugsConnected,
                                 contentDescription = null,
+                                tint = tokens.secondaryText,
                                 modifier = Modifier.size(14.dp)
                             )
-                        },
-                        label = { Text(preset.name, style = MaterialTheme.typography.labelSmall) },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = tokens.surface2,
-                            labelColor = tokens.primaryText
-                        )
+                        }
                     )
                 }
             }
@@ -297,7 +278,7 @@ private fun McpServerCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Switch(
+                Fluent2Switch(
                     checked = server.enabled,
                     onCheckedChange = onToggle
                 )
@@ -464,10 +445,8 @@ private fun McpServerEditorDialog(
     var authToken by rememberSaveable { mutableStateOf("") }
     var enabled by rememberSaveable { mutableStateOf(initial?.enabled ?: true) }
 
-    AlertDialog(
+    Fluent2Dialog(
         onDismissRequest = onDismiss,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusDialog),
         title = {
             Text(
                 text = if (initial != null) "Edit MCP Server" else "Connect MCP Server",
@@ -482,22 +461,20 @@ private fun McpServerEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                Fluent2TextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Server Name") },
-                    placeholder = { Text("Obscura MCP") },
+                    label = "Server Name",
+                    placeholder = "Obscura MCP",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("MCP Endpoint URL") },
-                    placeholder = { Text("https://mcp.example.com/mcp") },
+                    label = "MCP Endpoint URL",
+                    placeholder = "https://mcp.example.com/mcp",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Transport", style = MaterialTheme.typography.labelMedium, color = tokens.secondaryText)
@@ -508,33 +485,26 @@ private fun McpServerEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     McpTransport.entries.forEach { t ->
-                        FilterChip(
+                        Fluent2Chip(
+                            label = t.label,
                             selected = transport == t,
-                            onClick = { transport = t },
-                            label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(10.dp)
+                            onClick = { transport = t }
                         )
                     }
                 }
-                OutlinedTextField(
+                Fluent2TextField(
                     value = headerName,
                     onValueChange = { headerName = it },
-                    label = { Text("Auth Header Name") },
+                    label = "Auth Header Name",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = authToken,
                     onValueChange = { authToken = it },
-                    label = {
-                        Text(
-                            if (hasStoredToken) "Bearer / API Token (leave blank to keep)" else "Bearer / API Token (Optional)"
-                        )
-                    },
+                    label = if (hasStoredToken) "Bearer / API Token (leave blank to keep)" else "Bearer / API Token (Optional)",
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -543,7 +513,7 @@ private fun McpServerEditorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Enable Server Tools", style = MaterialTheme.typography.bodyMedium, color = tokens.primaryText)
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    Fluent2Switch(checked = enabled, onCheckedChange = { enabled = it })
                 }
             }
         },
@@ -597,10 +567,8 @@ fun ObscuraConfigDialog(
     var blockTrackers by rememberSaveable { mutableStateOf(currentBlockTrackers) }
     var testTargetUrl by rememberSaveable { mutableStateOf("https://example.com") }
 
-    AlertDialog(
+    Fluent2Dialog(
         onDismissRequest = onDismiss,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusDialog),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -640,11 +608,10 @@ fun ObscuraConfigDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ObscuraMode.entries.forEach { item ->
-                        FilterChip(
+                        Fluent2Chip(
+                            label = item.label,
                             selected = mode == item,
-                            onClick = { mode = item },
-                            label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(10.dp)
+                            onClick = { mode = item }
                         )
                     }
                 }
@@ -654,26 +621,20 @@ fun ObscuraConfigDialog(
                     color = tokens.mutedText
                 )
 
-                OutlinedTextField(
+                Fluent2TextField(
                     value = endpointUrl,
                     onValueChange = { endpointUrl = it },
-                    label = { Text("Remote Obscura CDP / HTTP URL (Optional)") },
-                    placeholder = { Text(ObscuraFetchEngine.DEFAULT_OBSCURA_CLOUD_CDP) },
+                    label = "Remote Obscura CDP / HTTP URL (Optional)",
+                    placeholder = ObscuraFetchEngine.DEFAULT_OBSCURA_CLOUD_CDP,
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = tokenInput,
                     onValueChange = { tokenInput = it },
-                    label = {
-                        Text(
-                            if (hasStoredToken) "Obscura Token (saved; enter to replace)" else "Obscura API Token (Optional)"
-                        )
-                    },
+                    label = if (hasStoredToken) "Obscura Token (saved; enter to replace)" else "Obscura API Token (Optional)",
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -694,7 +655,7 @@ fun ObscuraConfigDialog(
                         )
                         Text("Stealth Fingerprint Masking", style = MaterialTheme.typography.bodySmall, color = tokens.primaryText)
                     }
-                    Switch(checked = stealth, onCheckedChange = { stealth = it })
+                    Fluent2Switch(checked = stealth, onCheckedChange = { stealth = it })
                 }
 
                 Row(
@@ -703,16 +664,15 @@ fun ObscuraConfigDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Block Trackers & Ads", style = MaterialTheme.typography.bodySmall, color = tokens.primaryText)
-                    Switch(checked = blockTrackers, onCheckedChange = { blockTrackers = it })
+                    Fluent2Switch(checked = blockTrackers, onCheckedChange = { blockTrackers = it })
                 }
 
                 SwissDivider()
-                OutlinedTextField(
+                Fluent2TextField(
                     value = testTargetUrl,
                     onValueChange = { testTargetUrl = it },
-                    label = { Text("Verify Obscura Fetch URL") },
+                    label = "Verify Obscura Fetch URL",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(

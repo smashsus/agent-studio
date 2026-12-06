@@ -1,12 +1,14 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,9 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,19 +58,15 @@ import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.MagnifyingGlass
 import com.adamglin.phosphoricons.regular.X
 import com.example.ui.theme.GlassShapes
-import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
 import com.example.ui.theme.SwissOpacity
-import com.example.ui.theme.glassBlurLayer
 import com.example.ui.theme.glassChromeBlur
 import dev.chrisbanes.haze.HazeState
 
 /**
- * Minimalist ambient backdrop for the frosted Glass UI.
- * Applies soft blur strictly to background atmospheric orbs on Glass palettes,
- * keeping non-glass themes strictly clean and neutral.
+ * Fluent 2 Canvas Backdrop (clean neutral Mica-inspired background canvas).
  */
 @Composable
 fun GlassAmbientBackdrop(
@@ -108,7 +104,7 @@ fun SwissTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.surface1)
+            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
     ) {
         Row(
             modifier = Modifier
@@ -218,7 +214,7 @@ fun SwissSurfaceCard(
             color = borderColor ?: tokens.border
         ),
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+        shadowElevation = if (tokens.isDark) 0.dp else 2.dp
     ) {
         Column(
             modifier = Modifier.padding(padding),
@@ -236,23 +232,24 @@ fun SwissStatusIndicator(
     onClick: (() -> Unit)? = null
 ) {
     val baseModifier = modifier
-        .clip(RoundedCornerShape(8.dp))
+        .clip(CircleShape)
         .then(
             if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
         )
     Surface(
         modifier = baseModifier.defaultMinSize(minHeight = 32.dp),
         color = color.copy(alpha = 0.10f),
-        shape = RoundedCornerShape(8.dp)
+        border = BorderStroke(1.dp, color.copy(alpha = 0.28f)),
+        shape = CircleShape
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -270,14 +267,14 @@ fun SwissBadge(
     Surface(
         modifier = modifier,
         color = textColor.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(SwissGeometry.radiusSmall)
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             color = textColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -292,62 +289,80 @@ fun SwissSearchField(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
-    val borderColor by animateColorAsState(
-        targetValue = if (query.isNotEmpty()) tokens.primaryAccent.copy(alpha = 0.65f) else tokens.glassBorder(),
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val indicatorColor by animateColorAsState(
+        targetValue = if (isFocused || query.isNotEmpty()) tokens.primaryAccent else tokens.strokeAccessible.copy(alpha = 0.4f),
         animationSpec = tween(SwissMotion.fadeDurationMs),
-        label = "search_border"
+        label = "fluent_search_indicator"
     )
+    val indicatorThickness by animateDpAsState(
+        targetValue = if (isFocused) 2.dp else 1.dp,
+        animationSpec = tween(SwissMotion.fadeDurationMs),
+        label = "fluent_search_thickness"
+    )
+    val shape = RoundedCornerShape(SwissGeometry.radiusStandard)
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp),
-        color = tokens.glassSurface(useSurface2 = true),
-        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-        border = BorderStroke(SwissGeometry.borderWidth, borderColor)
+            .defaultMinSize(minHeight = 46.dp)
+            .clip(shape),
+        color = tokens.surface2,
+        shape = shape,
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = PhosphorIcons.Regular.MagnifyingGlass,
-                contentDescription = null,
-                tint = tokens.mutedText,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.mutedText
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = tokens.primaryText),
-                    cursorBrush = SolidColor(tokens.primaryAccent),
-                    modifier = Modifier.fillMaxWidth()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = PhosphorIcons.Regular.MagnifyingGlass,
+                    contentDescription = null,
+                    tint = if (isFocused) tokens.primaryAccent else tokens.mutedText,
+                    modifier = Modifier.size(18.dp)
                 )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = PhosphorIcons.Regular.X,
-                        contentDescription = "Clear search",
-                        tint = tokens.secondaryText,
-                        modifier = Modifier.size(16.dp)
+                Spacer(Modifier.width(10.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.mutedText
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        interactionSource = interactionSource,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = tokens.primaryText),
+                        cursorBrush = SolidColor(tokens.primaryAccent),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onQueryChange("") },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = PhosphorIcons.Regular.X,
+                            contentDescription = "Clear search",
+                            tint = tokens.secondaryText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(indicatorThickness)
+                    .background(indicatorColor)
+            )
         }
     }
 }
@@ -365,7 +380,7 @@ fun SwissSettingRow(
     val tokens = LocalSwissTokens.current
     val rowMod = modifier
         .fillMaxWidth()
-        .defaultMinSize(minHeight = 58.dp)
+        .defaultMinSize(minHeight = 56.dp)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .padding(horizontal = SwissGeometry.cardPadding, vertical = 12.dp)
 
@@ -421,13 +436,13 @@ fun SwissPrimaryButton(
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.98f else 1f,
         animationSpec = tween(SwissMotion.pressDurationMs, easing = SwissMotion.standardEasing),
-        label = "btn_press"
+        label = "fluent_btn_press"
     )
     Button(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
+        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = tokens.primaryAccent,
@@ -436,7 +451,7 @@ fun SwissPrimaryButton(
             disabledContentColor = tokens.mutedText
         ),
         modifier = modifier
-            .defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
+            .defaultMinSize(minHeight = 44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
     ) {
         if (icon != null) {
@@ -461,22 +476,22 @@ fun SwissOutlinedButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
+        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
         border = BorderStroke(
             width = SwissGeometry.borderWidth,
-            color = tint?.copy(alpha = 0.45f) ?: tokens.glassBorder()
+            color = tint?.copy(alpha = 0.45f) ?: tokens.border
         ),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.Transparent,
+            containerColor = tokens.surface1,
             contentColor = contentColor
         ),
-        modifier = modifier.defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
+        modifier = modifier.defaultMinSize(minHeight = 44.dp)
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -496,7 +511,7 @@ fun SwissEmptyState(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = tokens.secondaryText,
+                tint = tokens.primaryAccent,
                 modifier = Modifier.size(22.dp)
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

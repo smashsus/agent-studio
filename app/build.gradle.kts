@@ -68,10 +68,28 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all { testTask ->
-        val cachedRobolectricDir = file("/home/appuser/.m2/repository/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7")
-        if (cachedRobolectricDir.exists()) {
+        val robolectricArtifactDir = "org/robolectric/android-all-instrumented/16-robolectric-13921718-i7"
+        val cachedRobolectricDir = listOf(
+          file("/home/appuser/.m2/repository/$robolectricArtifactDir"),
+          file("${System.getProperty("user.home")}/.m2/repository/$robolectricArtifactDir")
+        ).firstOrNull { dir ->
+          file("$dir/android-all-instrumented-16-robolectric-13921718-i7.jar").exists()
+        }
+        if (cachedRobolectricDir != null) {
           testTask.systemProperty("robolectric.offline", "true")
           testTask.systemProperty("robolectric.dependency.dir", cachedRobolectricDir.absolutePath)
+        } else {
+          val syncTask = tasks.named("syncRobolectricSdk")
+          val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
+          testTask.dependsOn(syncTask)
+          testTask.jvmArgumentProviders.add(
+            org.gradle.process.CommandLineArgumentProvider {
+              listOf(
+                "-Drobolectric.offline=true",
+                "-Drobolectric.dependency.dir=${robolectricDepsDir.get().asFile.absolutePath}"
+              )
+            }
+          )
         }
       }
     }
@@ -92,9 +110,41 @@ secrets {
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
+val robolectricSdk by configurations.creating {
+  isTransitive = false
+  isCanBeConsumed = false
+  isCanBeResolved = true
+}
+
+abstract class SyncRobolectricSdkTask : DefaultTask() {
+  @get:Inject
+  abstract val fs: FileSystemOperations
+
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.NAME_ONLY)
+  abstract val sdkFiles: ConfigurableFileCollection
+
+  @get:OutputDirectory
+  abstract val outputDir: DirectoryProperty
+
+  @TaskAction
+  fun sync() {
+    fs.sync {
+      from(sdkFiles)
+      into(outputDir)
+    }
+  }
+}
+
+tasks.register<SyncRobolectricSdkTask>("syncRobolectricSdk") {
+  sdkFiles.from(robolectricSdk)
+  outputDir.set(layout.buildDirectory.dir("robolectric-deps"))
+}
+
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  robolectricSdk("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)

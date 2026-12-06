@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -177,12 +176,7 @@ fun EmbeddedWebSessionView(
             }
 
             if (loadProgress in 1..99) {
-                LinearProgressIndicator(
-                    progress = { loadProgress / 100f },
-                    color = tokens.primaryAccent,
-                    trackColor = tokens.surface3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Fluent2ProgressBar(progress = loadProgress / 100f)
             } else {
                 SwissDivider()
             }

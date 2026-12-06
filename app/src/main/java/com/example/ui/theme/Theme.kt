@@ -52,13 +52,16 @@ data class SwissTokens(
     val error: Color,
     val isDark: Boolean = false,
     val hasAmbientOrbs: Boolean = false,
-    val onPrimaryAccent: Color = if (isDark) Color(0xFF091224) else Color.White,
+    val onPrimaryAccent: Color = if (isDark) Color(0xFF041A30) else Color.White,
+    val brandTint: Color = if (isDark) GlassDarkBrandTint else GlassLightBrandTint,
+    val brandBorder: Color = if (isDark) GlassDarkBrandBorder else GlassLightBrandBorder,
+    val strokeAccessible: Color = if (isDark) GlassDarkStrokeAccessible else GlassLightStrokeAccessible,
     val glassBackdropTop: Color = background,
     val glassBackdropBottom: Color = background,
     val glassOrbPrimary: Color = Color.Transparent,
     val glassOrbSecondary: Color = Color.Transparent,
     val glassHighlightBorder: Color = border,
-    val glassTranslucency: Float = 0.96f,
+    val glassTranslucency: Float = 0.92f,
     val glassBlurEnabled: Boolean = false
 ) {
     fun glassSurface(useSurface2: Boolean = false): Color {
@@ -79,15 +82,15 @@ object SwissGeometry {
     val spacing = 8.dp
     val sectionSpacing = 20.dp
     val cardPadding = 16.dp
-    val radiusSmall = 8.dp
-    val radiusStandard = 10.dp
+    val radiusSmall = 4.dp
+    val radiusStandard = 8.dp
     val radiusCard = 12.dp
     val radiusComposer = 16.dp
     val radiusLarge = 12.dp
-    val radiusDialog = 16.dp
+    val radiusDialog = 12.dp
     val borderWidth = 1.dp
     val iconSize = 20.dp
-    val bottomNavHeight = 68.dp
+    val bottomNavHeight = 64.dp
 }
 
 object SwissOpacity {
@@ -95,17 +98,17 @@ object SwissOpacity {
     const val secondaryText = 0.78f
     const val metadata = 0.65f
     const val disabled = 0.38f
-    const val placeholder = 0.62f
-    const val divider = 0.65f
-    const val pressOverlay = 0.06f
+    const val placeholder = 0.65f
+    const val divider = 0.85f
+    const val pressOverlay = 0.08f
     const val modalBackdrop = 0.45f
 }
 
 object SwissMotion {
-    val standardEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
-    const val pressDurationMs = 120
-    const val fadeDurationMs = 140
-    const val expandDurationMs = 160
+    val standardEasing = CubicBezierEasing(0.1f, 0.9f, 0.2f, 1.0f)
+    const val pressDurationMs = 100
+    const val fadeDurationMs = 150
+    const val expandDurationMs = 180
     const val screenDurationMs = 180
     const val dialogDurationMs = 150
 }
@@ -127,6 +130,9 @@ private val LightTokens = SwissTokens(
     isDark = false,
     hasAmbientOrbs = false,
     onPrimaryAccent = Color.White,
+    brandTint = GlassLightBrandTint,
+    brandBorder = GlassLightBrandBorder,
+    strokeAccessible = GlassLightStrokeAccessible,
     glassBackdropTop = GlassLightBackdropTop,
     glassBackdropBottom = GlassLightBackdropBottom,
     glassOrbPrimary = Color.Transparent,
@@ -150,7 +156,10 @@ private val DarkTokens = SwissTokens(
     error = GlassDarkError,
     isDark = true,
     hasAmbientOrbs = false,
-    onPrimaryAccent = Color(0xFF0A1424),
+    onPrimaryAccent = Color(0xFF041A30),
+    brandTint = GlassDarkBrandTint,
+    brandBorder = GlassDarkBrandBorder,
+    strokeAccessible = GlassDarkStrokeAccessible,
     glassBackdropTop = GlassDarkBackdropTop,
     glassBackdropBottom = GlassDarkBackdropBottom,
     glassOrbPrimary = Color.Transparent,
@@ -174,7 +183,10 @@ private val OledTokens = SwissTokens(
     error = GlassDarkError,
     isDark = true,
     hasAmbientOrbs = false,
-    onPrimaryAccent = Color(0xFF0A1424),
+    onPrimaryAccent = Color(0xFF041A30),
+    brandTint = GlassDarkBrandTint,
+    brandBorder = GlassDarkBrandBorder,
+    strokeAccessible = GlassDarkStrokeAccessible,
     glassBackdropTop = OledBackground,
     glassBackdropBottom = OledBackground,
     glassOrbPrimary = Color.Transparent,

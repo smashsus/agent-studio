@@ -108,9 +108,9 @@ fun GeminiChatInputArea(
         Surface(
             color = tokens.surface1,
             shape = composerShape,
-            border = BorderStroke(SwissGeometry.borderWidth, borderColor),
+            border = BorderStroke(if (isFocused) 1.5.dp else SwissGeometry.borderWidth, borderColor),
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+            shadowElevation = if (tokens.isDark) 0.dp else 4.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(composerShape)
@@ -129,9 +129,9 @@ fun GeminiChatInputArea(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         pendingAttachment?.let { att ->
                             Surface(
-                                color = tokens.primaryAccent.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(SwissGeometry.borderWidth, tokens.primaryAccent.copy(alpha = 0.35f)),
+                                color = tokens.brandTint,
+                                shape = RoundedCornerShape(SwissGeometry.radiusStandard),
+                                border = BorderStroke(SwissGeometry.borderWidth, tokens.brandBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -171,9 +171,9 @@ fun GeminiChatInputArea(
 
                         if (!githubAttachmentLabel.isNullOrBlank()) {
                             Surface(
-                                color = tokens.secondaryAccent.copy(alpha = 0.13f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(SwissGeometry.borderWidth, tokens.secondaryAccent.copy(alpha = 0.35f)),
+                                color = tokens.brandTint,
+                                shape = RoundedCornerShape(SwissGeometry.radiusStandard),
+                                border = BorderStroke(SwissGeometry.borderWidth, tokens.brandBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(

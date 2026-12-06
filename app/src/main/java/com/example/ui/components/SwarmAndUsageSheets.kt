@@ -19,19 +19,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +59,6 @@ import com.example.ui.theme.SwissGeometry
 import java.text.NumberFormat
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwarmConfigSheet(
     swarmConfig: SwarmConfig,
@@ -83,16 +74,10 @@ fun SwarmConfigSheet(
     onResetDefaults: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editingSlot by remember { mutableStateOf<SwarmMemberSlot?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        contentColor = tokens.primaryText
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -129,7 +114,7 @@ fun SwarmConfigSheet(
                         )
                     }
                 }
-                Switch(
+                Fluent2Switch(
                     checked = swarmConfig.enabled,
                     onCheckedChange = onSetEnabled,
                     modifier = Modifier.testTag("swarm_enable_switch")
@@ -211,16 +196,10 @@ fun SwarmConfigSheet(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(1, 2, 3).forEach { round ->
                                 val selected = swarmConfig.maxCritiqueRounds == round
-                                FilterChip(
+                                Fluent2Chip(
+                                    label = "$round",
                                     selected = selected,
-                                    onClick = { onSetCritiqueRounds(round) },
-                                    label = { Text("$round", style = MaterialTheme.typography.labelSmall) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = tokens.surface1,
-                                        selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                        selectedLabelColor = tokens.primaryAccent
-                                    )
+                                    onClick = { onSetCritiqueRounds(round) }
                                 )
                             }
                         }
@@ -402,10 +381,8 @@ private fun SwarmMemberEditorDialog(
     var modelOverride by rememberSaveable { mutableStateOf(initial?.modelIdOverride.orEmpty()) }
     var roleNote by rememberSaveable { mutableStateOf(initial?.roleNote.orEmpty()) }
 
-    AlertDialog(
+    Fluent2Dialog(
         onDismissRequest = onDismiss,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(SwissGeometry.radiusDialog),
         title = {
             Text(
                 text = if (initial == null) "Add Swarm Agent" else "Configure Swarm Agent",
@@ -429,11 +406,10 @@ private fun SwarmMemberEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     agents.forEach { agent ->
-                        FilterChip(
+                        Fluent2Chip(
+                            label = "${agent.handle} (${agent.name})",
                             selected = selectedAgentId == agent.id,
-                            onClick = { selectedAgentId = agent.id },
-                            label = { Text("${agent.handle} (${agent.name})", style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp)
+                            onClick = { selectedAgentId = agent.id }
                         )
                     }
                 }
@@ -446,38 +422,34 @@ private fun SwarmMemberEditorDialog(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(
+                        Fluent2Chip(
+                            label = "Active Default",
                             selected = selectedProviderId.isBlank(),
-                            onClick = { selectedProviderId = "" },
-                            label = { Text("Active Default", style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp)
+                            onClick = { selectedProviderId = "" }
                         )
                         providers.forEach { prov ->
-                            FilterChip(
+                            Fluent2Chip(
+                                label = prov.name,
                                 selected = selectedProviderId == prov.id,
-                                onClick = { selectedProviderId = prov.id },
-                                label = { Text(prov.name, style = MaterialTheme.typography.labelSmall) },
-                                shape = RoundedCornerShape(8.dp)
+                                onClick = { selectedProviderId = prov.id }
                             )
                         }
                     }
                 }
 
-                OutlinedTextField(
+                Fluent2TextField(
                     value = modelOverride,
                     onValueChange = { modelOverride = it },
-                    label = { Text("Model ID Override (optional)") },
+                    label = "Model ID Override (optional)",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                Fluent2TextField(
                     value = roleNote,
                     onValueChange = { roleNote = it },
-                    label = { Text("Swarm Role / Critique Focus") },
-                    placeholder = { Text("e.g. Security Auditor, Architect, Fact Checker") },
+                    label = "Swarm Role / Critique Focus",
+                    placeholder = "e.g. Security Auditor, Architect, Fact Checker",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -557,7 +529,6 @@ fun TokenUsageOverviewCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TokenUsageSheet(
     snapshot: TokenUsageSnapshot,
@@ -565,15 +536,9 @@ fun TokenUsageSheet(
     onReset: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by rememberSaveable { mutableStateOf(0) } // 0 = Overall, 1 = Per Provider, 2 = Per Model
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        contentColor = tokens.primaryText
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -618,16 +583,10 @@ fun TokenUsageSheet(
                     "Models (${snapshot.byModel.size})"
                 ).forEachIndexed { idx, label ->
                     val selected = selectedTab == idx
-                    FilterChip(
+                    Fluent2Chip(
+                        label = label,
                         selected = selected,
-                        onClick = { selectedTab = idx },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = tokens.surface2,
-                            selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                            selectedLabelColor = tokens.primaryAccent
-                        )
+                        onClick = { selectedTab = idx }
                     )
                 }
             }

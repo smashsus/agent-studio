@@ -25,16 +25,20 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -325,7 +329,11 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                 Scaffold(
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    snackbarHost = {
+                        SnackbarHost(snackbarHostState) { data ->
+                            Fluent2ToastBar(data = data)
+                        }
+                    },
                     bottomBar = {
                         if (!useRail && isTopLevel && !isChatRoute) {
                             GlassBottomNavigationBar(
@@ -343,31 +351,10 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
                             .consumeWindowInsets(innerPadding)
                     ) {
                         if (useRail && isTopLevel) {
-                            NavigationRail(containerColor = tokens.glassSurface(useSurface2 = false)) {
-                                topLevelDestinations.forEach { dest ->
-                                    val selected = currentDestination?.hasRoute(dest.route::class) == true
-                                    NavigationRailItem(
-                                        selected = selected,
-                                        onClick = { navigateToTopLevel(dest.route) },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                                contentDescription = dest.label,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        },
-                                        label = { Text(dest.label, fontSize = 11.sp) },
-                                        colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = tokens.primaryAccent,
-                                            selectedTextColor = tokens.primaryText,
-                                            indicatorColor = tokens.primaryAccent.copy(alpha = 0.16f),
-                                            unselectedIconColor = tokens.secondaryText,
-                                            unselectedTextColor = tokens.secondaryText
-                                        ),
-                                        modifier = Modifier.testTag(dest.testTag)
-                                    )
-                                }
-                            }
+                            Fluent2NavigationRail(
+                                currentDestination = currentDestination,
+                                onSelect = navigateToTopLevel
+                            )
                         }
 
                         Box(
@@ -483,6 +470,110 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
 }
 
 @Composable
+private fun Fluent2NavigationRail(
+    currentDestination: androidx.navigation.NavDestination?,
+    onSelect: (Any) -> Unit
+) {
+    val tokens = LocalSwissTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxHeight()
+            .background(tokens.surface1)
+    ) {
+        Column(
+            modifier = Modifier
+                .width(76.dp)
+                .fillMaxHeight()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            topLevelDestinations.forEach { dest ->
+                val selected = currentDestination?.hasRoute(dest.route::class) == true
+                val bgColor by animateColorAsState(
+                    targetValue = if (selected) tokens.surface2 else Color.Transparent,
+                    animationSpec = tween(SwissMotion.fadeDurationMs),
+                    label = "rail_bg_${dest.label}"
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (selected) tokens.primaryAccent else tokens.secondaryText,
+                    animationSpec = tween(SwissMotion.fadeDurationMs),
+                    label = "rail_tint_${dest.label}"
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                        .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
+                        .background(bgColor)
+                        .clickable { onSelect(dest.route) }
+                        .testTag(dest.testTag)
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .width(3.dp)
+                                .height(22.dp)
+                                .clip(CircleShape)
+                                .background(tokens.primaryAccent)
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                            contentDescription = dest.label,
+                            tint = iconTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = dest.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = if (selected) tokens.primaryText else tokens.secondaryText,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+        VerticalDivider(thickness = 1.dp, color = tokens.border)
+    }
+}
+
+@Composable
+private fun Fluent2ToastBar(data: SnackbarData) {
+    val tokens = LocalSwissTokens.current
+    val container = if (tokens.isDark) tokens.surface3 else Color(0xFF242424)
+    val content = Color.White
+    Surface(
+        color = container,
+        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
+        border = BorderStroke(1.dp, if (tokens.isDark) tokens.border else Color(0xFF383838)),
+        shadowElevation = if (tokens.isDark) 0.dp else 10.dp,
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .fillMaxWidth()
+    ) {
+        Text(
+            text = data.visuals.message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = content,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+        )
+    }
+}
+
+@Composable
 private fun GlassBottomNavigationBar(
     currentDestination: androidx.navigation.NavDestination?,
     hazeState: HazeState? = null,
@@ -492,7 +583,7 @@ private fun GlassBottomNavigationBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.surface1)
+            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
             .navigationBarsPadding()
     ) {
         SwissDivider()
@@ -500,60 +591,65 @@ private fun GlassBottomNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(SwissGeometry.bottomNavHeight)
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             topLevelDestinations.forEach { dest ->
                 val selected = currentDestination?.hasRoute(dest.route::class) == true
-                val pillColor by animateColorAsState(
-                    targetValue = if (selected) tokens.primaryAccent.copy(alpha = 0.16f) else Color.Transparent,
-                    animationSpec = tween(SwissMotion.fadeDurationMs),
-                    label = "nav_pill_${dest.label}"
-                )
                 val iconTint by animateColorAsState(
                     targetValue = if (selected) tokens.primaryAccent else tokens.secondaryText,
                     animationSpec = tween(SwissMotion.fadeDurationMs),
-                    label = "nav_tint_${dest.label}"
+                    label = "fluent_tab_tint_${dest.label}"
                 )
-                val labelColor = if (selected) tokens.primaryText else tokens.secondaryText
+                val indicatorColor by animateColorAsState(
+                    targetValue = if (selected) tokens.primaryAccent else Color.Transparent,
+                    animationSpec = tween(SwissMotion.fadeDurationMs),
+                    label = "fluent_tab_bar_${dest.label}"
+                )
+                val labelColor = if (selected) tokens.primaryAccent else tokens.secondaryText
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
                         .clickable { onSelect(dest.route) }
-                        .padding(vertical = 6.dp)
                         .testTag(dest.testTag)
                 ) {
                     Box(
                         modifier = Modifier
-                            .padding(bottom = 3.dp)
-                            .width(48.dp)
-                            .height(28.dp)
+                            .align(Alignment.TopCenter)
+                            .padding(top = 2.dp)
+                            .width(24.dp)
+                            .height(2.5.dp)
                             .clip(CircleShape)
-                            .background(pillColor),
-                        contentAlignment = Alignment.Center
+                            .background(indicatorColor)
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 6.dp)
                     ) {
                         Icon(
                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
                             contentDescription = dest.label,
                             tint = iconTint,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(21.dp)
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = dest.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = labelColor,
+                            maxLines = 1
                         )
                     }
-                    Text(
-                        text = dest.label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = labelColor,
-                        maxLines = 1
-                    )
                 }
             }
         }

@@ -26,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,15 +84,21 @@ fun UserMessageBubble(
     val tokens = LocalSwissTokens.current
     val haptics = LocalHapticFeedback.current
     var showActions by rememberSaveable(message.id) { mutableStateOf(false) }
-    val bubbleShape = RoundedCornerShape(14.dp)
+    val bubbleShape = RoundedCornerShape(
+        topStart = 12.dp,
+        topEnd = 12.dp,
+        bottomStart = 12.dp,
+        bottomEnd = 4.dp
+    )
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.End
     ) {
         Surface(
-            color = tokens.surface2,
+            color = tokens.brandTint,
             shape = bubbleShape,
-            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
+            border = BorderStroke(SwissGeometry.borderWidth, tokens.brandBorder),
+            shadowElevation = if (tokens.isDark) 0.dp else 1.dp,
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .clip(bubbleShape)
@@ -677,12 +682,11 @@ fun WebBridgePanel(
                 )
             }
         }
-        OutlinedTextField(
+        Fluent2TextField(
             value = pastedReply,
             onValueChange = { pastedReply = it },
-            label = { Text("Paste response (text or tool JSON)") },
+            label = "Paste response (text or tool JSON)",
             maxLines = 3,
-            shape = RoundedCornerShape(SwissGeometry.radiusSmall),
             modifier = Modifier.fillMaxWidth().testTag("bridge_reply_input")
         )
         SwissPrimaryButton(

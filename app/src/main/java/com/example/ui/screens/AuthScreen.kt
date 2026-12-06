@@ -19,13 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +59,9 @@ import com.example.settings.ProviderRegistryStore
 import com.example.settings.SavedProviderProfile
 import com.example.ui.MainViewModel
 import com.example.ui.components.EmbeddedWebSessionView
+import com.example.ui.components.Fluent2Chip
+import com.example.ui.components.Fluent2RadioButton
+import com.example.ui.components.Fluent2TextField
 import com.example.ui.components.ModelSelectorSheet
 import com.example.ui.components.ProviderEditorDialog
 import com.example.ui.components.SwissBadge
@@ -293,7 +292,7 @@ fun AuthScreen(
                     borderColor = if (preferredMode != ProviderMode.WEB_SESSION) tokens.primaryAccent.copy(alpha = 0.7f) else null
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
+                        Fluent2RadioButton(
                             selected = preferredMode != ProviderMode.WEB_SESSION,
                             onClick = { viewModel.selectProviderMode(ProviderMode.COMPATIBLE_API) }
                         )
@@ -318,39 +317,26 @@ fun AuthScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ProviderRegistryStore.builtInPresets.forEach { preset ->
-                            FilterChip(
+                            Fluent2Chip(
+                                label = preset.name,
                                 selected = baseUrlInput.trimEnd('/') == preset.baseUrl.trimEnd('/'),
                                 onClick = {
                                     hasLocalEdits = true
                                     baseUrlInput = preset.baseUrl
                                     modelIdInput = preset.defaultModelId
-                                },
-                                label = { Text(preset.name, style = MaterialTheme.typography.labelSmall) },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = tokens.surface2,
-                                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                    selectedLabelColor = tokens.primaryAccent
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = baseUrlInput.trimEnd('/') == preset.baseUrl.trimEnd('/'),
-                                    borderColor = tokens.border,
-                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.6f)
-                                )
+                                }
                             )
                         }
                     }
 
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = baseUrlInput,
                         onValueChange = {
                             hasLocalEdits = true
                             baseUrlInput = it
                         },
-                        label = { Text("Base URL (HTTPS or http://localhost:3001/v1)") },
+                        label = "Base URL (HTTPS or http://localhost:3001/v1)",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -373,40 +359,35 @@ fun AuthScreen(
                         }
                     }
 
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = modelIdInput,
                         onValueChange = {
                             hasLocalEdits = true
                             modelIdInput = it
                         },
-                        label = { Text("Model ID (e.g. auto:smart or glm-5.3-flash)") },
+                        label = "Model ID (e.g. auto:smart or glm-5.3-flash)",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = apiKeyInput,
                         onValueChange = { apiKeyInput = it },
-                        label = {
-                            Text(
-                                when {
-                                    viewModel.hasApiFallback() -> "API Key saved in Keystore (leave blank to keep, or enter new)"
-                                    isLocalQuick -> "API Key (unified freellmapi key or blank if local open)"
-                                    else -> "API Key (Bearer token, encrypted locally)"
-                                }
-                            )
+                        label = when {
+                            viewModel.hasApiFallback() -> "API Key saved in Keystore (leave blank to keep, or enter new)"
+                            isLocalQuick -> "API Key (unified freellmapi key or blank if local open)"
+                            else -> "API Key (Bearer token, encrypted locally)"
                         },
                         leadingIcon = {
                             Icon(
                                 PhosphorIcons.Regular.Key,
                                 contentDescription = null,
+                                tint = tokens.secondaryText,
                                 modifier = Modifier.size(18.dp)
                             )
                         },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth().testTag("optional_api_key_input")
                     )
 
@@ -469,7 +450,7 @@ fun AuthScreen(
                     borderColor = if (preferredMode == ProviderMode.WEB_SESSION) tokens.primaryAccent.copy(alpha = 0.7f) else null
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
+                        Fluent2RadioButton(
                             selected = preferredMode == ProviderMode.WEB_SESSION,
                             onClick = { viewModel.selectProviderMode(ProviderMode.WEB_SESSION) }
                         )
@@ -487,12 +468,11 @@ fun AuthScreen(
                         }
                     }
 
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = webPortalUrl,
                         onValueChange = { webPortalUrl = it },
-                        label = { Text("Web Portal HTTPS URL") },
+                        label = "Web Portal HTTPS URL",
                         singleLine = true,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
                     )
 

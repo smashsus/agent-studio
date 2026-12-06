@@ -19,20 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +59,6 @@ import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalContextWindowSheet(
     draftQuery: String,
@@ -91,7 +81,6 @@ fun LocalContextWindowSheet(
     onClearStaged: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var budgetSlider by remember(tokenBudget) { mutableFloatStateOf(tokenBudget.toFloat()) }
     var maxDocsSlider by remember(maxDocs) { mutableFloatStateOf(maxDocs.toFloat()) }
@@ -102,12 +91,7 @@ fun LocalContextWindowSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -165,7 +149,7 @@ fun LocalContextWindowSheet(
                                 color = tokens.secondaryText
                             )
                         }
-                        Switch(
+                        Fluent2Switch(
                             checked = autoRetrieveEnabled,
                             onCheckedChange = { onUpdatePreferences(it, budgetSlider.roundToInt(), maxDocsSlider.roundToInt()) },
                             modifier = Modifier.testTag("local_context_auto_switch")
@@ -193,14 +177,10 @@ fun LocalContextWindowSheet(
                             color = tokens.secondaryText
                         )
                     }
-                    LinearProgressIndicator(
-                        progress = { ratio },
+                    Fluent2ProgressBar(
+                        progress = ratio,
                         color = if (used > budget) tokens.warning else tokens.primaryAccent,
-                        trackColor = tokens.surface3,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(CircleShape)
+                        modifier = Modifier.height(4.dp)
                     )
 
                     Text(
@@ -208,7 +188,7 @@ fun LocalContextWindowSheet(
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.secondaryText
                     )
-                    Slider(
+                    Fluent2Slider(
                         value = budgetSlider,
                         onValueChange = { budgetSlider = it },
                         valueRange = 400f..4000f,
@@ -222,7 +202,7 @@ fun LocalContextWindowSheet(
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.secondaryText
                     )
-                    Slider(
+                    Fluent2Slider(
                         value = maxDocsSlider,
                         onValueChange = { maxDocsSlider = it },
                         valueRange = 1f..12f,
@@ -308,7 +288,7 @@ fun LocalContextWindowSheet(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                Switch(
+                                Fluent2Switch(
                                     checked = excerpt.isIncluded,
                                     onCheckedChange = { onToggleIncludeExcerpt(excerpt.id) }
                                 )
@@ -323,13 +303,12 @@ fun LocalContextWindowSheet(
                             }
                         }
 
-                        OutlinedTextField(
+                        Fluent2TextField(
                             value = excerpt.content,
                             onValueChange = { onEditExcerpt(excerpt.id, it) },
-                            label = { Text("Editable Markdown excerpt") },
+                            label = "Editable Markdown excerpt",
                             minLines = 2,
                             maxLines = 8,
-                            shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -382,28 +361,18 @@ fun LocalContextWindowSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         contextFiles.filter { !it.relativePath.equals("INDEX.md", true) }.forEach { entry ->
-                            FilterChip(
+                            Fluent2Chip(
+                                label = "+ ${entry.relativePath}",
                                 selected = entry.isPinned,
                                 onClick = { onAddFile(entry.relativePath) },
                                 leadingIcon = {
                                     Icon(
                                         PhosphorIcons.Regular.Folder,
                                         contentDescription = null,
+                                        tint = if (entry.isPinned) tokens.primaryAccent else tokens.secondaryText,
                                         modifier = Modifier.size(14.dp)
                                     )
-                                },
-                                label = {
-                                    Text(
-                                        text = "+ ${entry.relativePath}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1
-                                    )
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = tokens.surface2,
-                                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f)
-                                )
+                                }
                             )
                         }
                     }

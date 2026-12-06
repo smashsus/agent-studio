@@ -18,15 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +50,10 @@ import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.Wrench
 import com.example.skills.SkillDefinition
 import com.example.ui.MainViewModel
+import com.example.ui.components.Fluent2Chip
+import com.example.ui.components.Fluent2Dialog
+import com.example.ui.components.Fluent2Switch
+import com.example.ui.components.Fluent2TextField
 import com.example.ui.components.SwissBadge
 import com.example.ui.components.SwissDivider
 import com.example.ui.components.SwissEmptyState
@@ -188,7 +187,7 @@ fun SkillsScreen(
                         description = "Only relevant or manually armed SKILL.md files inject into a prompt; tool permissions remain separate",
                         currentValue = if (settings.skillsAutoMatch) "Selective keyword matching on" else "Manual arming only",
                         trailing = {
-                            Switch(
+                            Fluent2Switch(
                                 checked = settings.skillsAutoMatch,
                                 onCheckedChange = { viewModel.setSkillsAutoMatch(it) },
                                 modifier = Modifier.testTag("skills_automatch_switch")
@@ -264,10 +263,8 @@ fun SkillsScreen(
     }
 
     editingSkill?.let { skill ->
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { editingSkill = null },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = {
                 Column {
                     Text("Edit SKILL.md", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText)
@@ -279,13 +276,12 @@ fun SkillsScreen(
                 }
             },
             text = {
-                OutlinedTextField(
+                Fluent2TextField(
                     value = editingMarkdown,
                     onValueChange = { editingMarkdown = it },
                     minLines = 10,
                     maxLines = 18,
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 220.dp, max = 380.dp)
@@ -314,45 +310,43 @@ fun SkillsScreen(
         var triggersCsv by remember { mutableStateOf("") }
         var instructions by remember { mutableStateOf("- Keep responses focused and accurate.\n") }
 
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { showCreateDialog = false },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text("Create Custom Skill", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Skill Name") },
+                        label = "Skill Name",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = slug,
                         onValueChange = { slug = it },
-                        label = { Text("Folder Slug (optional)") },
+                        label = "Folder Slug (optional)",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Description") },
+                        label = "Description",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = triggersCsv,
                         onValueChange = { triggersCsv = it },
-                        label = { Text("Triggers (comma-separated)") },
+                        label = "Triggers (comma-separated)",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = instructions,
                         onValueChange = { instructions = it },
-                        label = { Text("Markdown Instructions") },
+                        label = "Markdown Instructions",
                         minLines = 4,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth()
@@ -427,7 +421,7 @@ private fun SkillCard(
                     )
                 }
             }
-            Switch(
+            Fluent2Switch(
                 checked = skill.enabled,
                 onCheckedChange = onToggleEnabled
             )
@@ -463,22 +457,11 @@ private fun SkillCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
+            Fluent2Chip(
+                label = if (isArmed) "Armed" else "Arm Next",
                 selected = isArmed,
                 enabled = skill.enabled,
-                onClick = onToggleArmed,
-                label = {
-                    Text(
-                        if (isArmed) "Armed" else "Arm Next",
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                },
-                shape = RoundedCornerShape(10.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = tokens.surface2,
-                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                    selectedLabelColor = tokens.primaryAccent
-                )
+                onClick = onToggleArmed
             )
             SwissOutlinedButton(
                 text = "Edit",

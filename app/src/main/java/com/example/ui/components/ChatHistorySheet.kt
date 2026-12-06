@@ -14,18 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +51,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatHistorySheet(
     summaries: List<ConversationSummary>,
@@ -73,7 +65,6 @@ fun ChatHistorySheet(
     onDeleteConversation: (Long) -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<ConversationSummary?>(null) }
     var renameInput by remember { mutableStateOf("") }
@@ -88,12 +79,7 @@ fun ChatHistorySheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = tokens.surface1,
-        contentColor = tokens.primaryText
-    ) {
+    Fluent2BottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -174,20 +160,17 @@ fun ChatHistorySheet(
     }
 
     renameTarget?.let { target ->
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { renameTarget = null },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = {
                 Text("Rename Thread", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText)
             },
             text = {
-                OutlinedTextField(
+                Fluent2TextField(
                     value = renameInput,
                     onValueChange = { renameInput = it },
-                    label = { Text("Thread Title") },
+                    label = "Thread Title",
                     singleLine = true,
-                    shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -208,10 +191,8 @@ fun ChatHistorySheet(
     }
 
     deleteTarget?.let { target ->
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { deleteTarget = null },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = {
                 Text("Delete Thread?", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText)
             },
@@ -356,34 +337,34 @@ private fun ConversationHistoryCard(
                         modifier = Modifier.size(18.dp)
                     )
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Rename") },
-                        leadingIcon = { Icon(PhosphorIcons.Regular.PencilSimple, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                Fluent2DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    Fluent2DropdownItem(
+                        text = "Rename",
+                        icon = PhosphorIcons.Regular.PencilSimple,
                         onClick = {
                             menuExpanded = false
                             onRequestRename()
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text(if (summary.isPinned) "Unpin" else "Pin to Top") },
-                        leadingIcon = { Icon(PhosphorIcons.Regular.PushPin, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    Fluent2DropdownItem(
+                        text = if (summary.isPinned) "Unpin" else "Pin to Top",
+                        icon = PhosphorIcons.Regular.PushPin,
                         onClick = {
                             menuExpanded = false
                             onTogglePin()
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text("Export Markdown") },
-                        leadingIcon = { Icon(PhosphorIcons.Regular.ShareNetwork, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    Fluent2DropdownItem(
+                        text = "Export Markdown",
+                        icon = PhosphorIcons.Regular.ShareNetwork,
                         onClick = {
                             menuExpanded = false
                             onExport()
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text("Clear Messages") },
-                        leadingIcon = { Icon(PhosphorIcons.Regular.Broom, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    Fluent2DropdownItem(
+                        text = "Clear Messages",
+                        icon = PhosphorIcons.Regular.Broom,
                         onClick = {
                             menuExpanded = false
                             onClear()
@@ -391,11 +372,10 @@ private fun ConversationHistoryCard(
                     )
                     if (canDelete) {
                         SwissDivider()
-                        DropdownMenuItem(
-                            text = { Text("Delete Thread", color = tokens.error) },
-                            leadingIcon = {
-                                Icon(PhosphorIcons.Regular.Trash, contentDescription = null, tint = tokens.error, modifier = Modifier.size(18.dp))
-                            },
+                        Fluent2DropdownItem(
+                            text = "Delete Thread",
+                            icon = PhosphorIcons.Regular.Trash,
+                            tint = tokens.error,
                             onClick = {
                                 menuExpanded = false
                                 onRequestDelete()

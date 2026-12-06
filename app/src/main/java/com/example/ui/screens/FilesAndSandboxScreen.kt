@@ -20,13 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +54,9 @@ import com.adamglin.phosphoricons.regular.ShareNetwork
 import com.adamglin.phosphoricons.regular.Trash
 import com.example.tools.WorkspaceFileInfo
 import com.example.ui.MainViewModel
+import com.example.ui.components.Fluent2Chip
+import com.example.ui.components.Fluent2Dialog
+import com.example.ui.components.Fluent2TextField
 import com.example.ui.components.SwissEmptyState
 import com.example.ui.components.SwissOutlinedButton
 import com.example.ui.components.SwissPrimaryButton
@@ -191,22 +190,10 @@ fun FilesAndSandboxScreen(
                         "archives" to "Archives"
                     ).forEach { (key, label) ->
                         val selected = categoryFilter == key
-                        FilterChip(
+                        Fluent2Chip(
+                            label = label,
                             selected = selected,
-                            onClick = { categoryFilter = key },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = tokens.surface2,
-                                selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
-                                selectedLabelColor = tokens.primaryAccent
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = tokens.border,
-                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.6f)
-                            )
+                            onClick = { categoryFilter = key }
                         )
                     }
                 }
@@ -255,13 +242,12 @@ fun FilesAndSandboxScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.secondaryText
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = jsCode,
                         onValueChange = { jsCode = it },
                         textStyle = MaterialTheme.typography.labelMedium,
                         minLines = 3,
                         maxLines = 6,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth().testTag("js_sandbox_input")
                     )
                     SwissPrimaryButton(
@@ -297,13 +283,12 @@ fun FilesAndSandboxScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.secondaryText
                     )
-                    OutlinedTextField(
+                    Fluent2TextField(
                         value = shellCommand,
                         onValueChange = { shellCommand = it },
                         textStyle = MaterialTheme.typography.labelMedium,
                         minLines = 2,
                         maxLines = 5,
-                        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth().testTag("shell_sandbox_input")
                     )
                     SwissPrimaryButton(
@@ -334,10 +319,8 @@ fun FilesAndSandboxScreen(
     }
 
     filePreview?.let { (title, content) ->
-        AlertDialog(
+        Fluent2Dialog(
             onDismissRequest = { viewModel.closeFilePreview() },
-            containerColor = tokens.surface1,
-            shape = RoundedCornerShape(SwissGeometry.radiusDialog),
             title = { Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.primaryText) },
             text = {
                 LazyColumn(modifier = Modifier.height(340.dp)) {

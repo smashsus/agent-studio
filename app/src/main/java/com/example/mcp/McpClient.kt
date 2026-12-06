@@ -337,7 +337,7 @@ class McpClient {
                                                 runCatching {
                                                     val obj = json.parseToJsonElement(dataStr) as? JsonObject
                                                     val id = (obj?.get("id") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
-                                                    if (id != null && obj != null) {
+                                                    if (id != null) {
                                                         ssePending.remove(id)?.complete(obj)
                                                     }
                                                 }

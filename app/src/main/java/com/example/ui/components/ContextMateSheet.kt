@@ -89,20 +89,12 @@ fun ContextMateSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        color = tokens.primaryAccent.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = PhosphorIcons.Regular.Brain,
-                                contentDescription = null,
-                                tint = tokens.primaryAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = PhosphorIcons.Regular.Brain,
+                        contentDescription = null,
+                        tint = tokens.primaryAccent,
+                        modifier = Modifier.size(22.dp)
+                    )
                     Column {
                         Text(
                             text = "Context Mate",
@@ -124,9 +116,9 @@ fun ContextMateSheet(
             }
 
             Surface(
-                color = tokens.surface2.copy(alpha = 0.72f),
+                color = tokens.surface2,
                 shape = RoundedCornerShape(SwissGeometry.radiusCard),
-                border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.65f)),
+                border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -241,9 +233,9 @@ private fun ContextMateChatCard(
     val tokens = LocalSwissTokens.current
     val timeLabel = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(entry.updatedAt))
     Surface(
-        color = tokens.surface2.copy(alpha = 0.65f),
+        color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.6f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
@@ -274,7 +266,7 @@ private fun ContextMateChatCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Text(
-                        text = "${entry.turnCount} msgs · $timeLabel",
+                        text = "${entry.turnCount} msgs, $timeLabel",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                         color = tokens.mutedText,
                         maxLines = 1

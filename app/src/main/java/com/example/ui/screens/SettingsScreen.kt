@@ -151,7 +151,7 @@ fun SettingsScreen(
     ) {
         SwissTopBar(
             title = "Settings",
-            subtitle = "Raw chat, context, skills, glass UI & model",
+            subtitle = "Model, context, appearance, and tools",
             onBack = onBack,
             hazeState = hazeState
         )
@@ -169,8 +169,8 @@ fun SettingsScreen(
                 SwissSurfaceCard(padding = PaddingValues(0.dp)) {
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.SlidersHorizontal,
-                        title = "Raw Chat Mode (Default)",
-                        description = "Zero prior context, no mandatory instruction wrapper, no forced agent orchestration or tool calls",
+                        title = "Raw Chat Mode",
+                        description = "Clean chat without automatic memory, skill, or tool injection",
                         currentValue = if (settings.rawChatMode) "Raw Chat active" else "Agent Tools active",
                         trailing = {
                             Switch(
@@ -184,9 +184,9 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Folder,
                         title = "Auto-Retrieve Local Context",
-                        description = "Search /local_context/ before sending and stage relevant Markdown excerpts in the Local Context Window",
+                        description = "Search /local_context/ before sending and stage relevant Markdown excerpts",
                         currentValue = if (settings.localContextAutoRetrieve) {
-                            "${settings.localContextTokenBudget} tok · ${settings.localContextMaxDocs} docs"
+                            "${settings.localContextTokenBudget} tokens, ${settings.localContextMaxDocs} docs"
                         } else {
                             "Manual staging only"
                         },
@@ -260,14 +260,14 @@ fun SettingsScreen(
                 }
             }
 
-            // Glass UI & Theme Controls
+            // Appearance & Theme Controls
             item {
-                SwissSectionHeader(title = "Glass UI & Appearance")
+                SwissSectionHeader(title = "Appearance")
                 SwissSurfaceCard(padding = PaddingValues(0.dp)) {
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Palette,
                         title = "Theme Palette",
-                        description = "Frosted Glass Light/Dark and low-saturation surfaces",
+                        description = "Light, Dark, or Pure Black surfaces",
                         currentValue = settings.themeMode.label
                     )
                     Row(
@@ -300,8 +300,8 @@ fun SettingsScreen(
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
-                                    borderColor = tokens.border.copy(alpha = 0.45f),
-                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.55f)
+                                    borderColor = tokens.border,
+                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.65f)
                                 )
                             )
                         }
@@ -309,8 +309,8 @@ fun SettingsScreen(
                     SwissDivider()
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Palette,
-                        title = "Ambient Glass Blur",
-                        description = "Soft blurred ambient light layer behind frosted panels",
+                        title = "Panel Blur",
+                        description = "Translucent blur on supported panels",
                         trailing = {
                             Switch(
                                 checked = settings.glassBlurEnabled,
@@ -347,7 +347,7 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.PlugsConnected,
                         title = "AI Providers & Web Auth",
-                        description = "Manage OpenAI-compatible profiles, API keys & web session bridge",
+                        description = "OpenAI-compatible profiles, API keys, and web session bridge",
                         currentValue = activeProvider?.name ?: "Configure provider",
                         onClick = onOpenProviders,
                         trailing = {
@@ -359,12 +359,12 @@ fun SettingsScreen(
                     val syncedMcpTools = mcpServers.filter { it.enabled }.sumOf { it.tools.size }
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.PlugsConnected,
-                        title = "MCP Servers (Model Context Protocol)",
-                        description = "Connect Streamable HTTP or SSE MCP servers to expose external tools & resources",
+                        title = "MCP Servers",
+                        description = "Streamable HTTP or SSE servers for external tools and resources",
                         currentValue = if (mcpServers.isEmpty()) {
                             "No servers added"
                         } else {
-                            "$activeMcpCount active · $syncedMcpTools tools"
+                            "$activeMcpCount active, $syncedMcpTools tools"
                         },
                         onClick = { showMcpSheet = true },
                         trailing = {
@@ -379,9 +379,9 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.ShieldCheck,
                         title = "Obscura Web Engine",
-                        description = "Replaces static HTTP fetch with JS-rendered stealth extraction & DOM-to-Markdown",
+                        description = "JS-rendered extraction and DOM-to-Markdown",
                         currentValue = if (settings.obscuraEndpointUrl.isNotBlank()) {
-                            "${settings.obscuraMode.label} · Remote configured"
+                            "${settings.obscuraMode.label} (remote)"
                         } else {
                             settings.obscuraMode.label
                         },
@@ -409,7 +409,7 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = if (gitHubAuth is GitHubAuthState.Authenticated) PhosphorIcons.Regular.LockSimple else PhosphorIcons.Regular.Key,
                         title = "GitHub Credentials",
-                        description = "Stored encrypted with Android Keystore; never shared in chat prompts",
+                        description = "Encrypted in Android Keystore and kept out of chat prompts",
                         currentValue = ghSummary,
                         trailing = {
                             if (gitHubAuth is GitHubAuthState.Authenticated) {
@@ -425,7 +425,7 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.PlugsConnected,
                         title = "Direct Agent Push & Pull",
-                        description = "Allow the AI agent to pull repos and push commits, branches & PRs directly without approval prompts",
+                        description = "Allow the agent to pull repos and push commits, branches, and PRs directly",
                         currentValue = if (settings.githubDirectAgentAccess) "Direct access enabled" else "Follows Autonomy Policy",
                         trailing = {
                             Switch(
@@ -439,7 +439,7 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.House,
                         title = "Workspace Launchpad",
-                        description = "Quick mission launchpad, active plan & tool shortcut overview",
+                        description = "Launchpad, active plan, and shortcuts",
                         onClick = onOpenWorkspace,
                         trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenWorkspace) }
                     )
@@ -447,7 +447,7 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.ClockCounterClockwise,
                         title = "Activity & Execution Logs",
-                        description = "Inspect step plans, tool timelines & swarm events",
+                        description = "Step plans, tool logs, and swarm events",
                         onClick = onOpenActivity,
                         trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenActivity) }
                     )
@@ -455,15 +455,15 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Folder,
                         title = "Files & Shell Sandbox",
-                        description = "Agent Studio workspace directory, JS/Shell runners & HTML previews",
+                        description = "Workspace directory, JS/Shell runners, and HTML previews",
                         onClick = onOpenFiles,
                         trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenFiles) }
                     )
                     SwissDivider()
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Brain,
-                        title = "Room Memory Store",
-                        description = "Manage legacy Room long-term facts & task summaries",
+                        title = "Memory Store",
+                        description = "Saved facts and task summaries",
                         onClick = onOpenMemory,
                         trailing = { SwissOutlinedButton(text = "Open", onClick = onOpenMemory) }
                     )
@@ -540,7 +540,7 @@ fun SettingsScreen(
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Gauge,
                         title = "Loop & Retry Bounds",
-                        currentValue = "${maxStepsSlider.roundToInt()} steps · ${retrySlider.roundToInt()} retries · ${timeoutSlider.roundToInt()}s timeout"
+                        currentValue = "${maxStepsSlider.roundToInt()} steps, ${retrySlider.roundToInt()} retries, ${timeoutSlider.roundToInt()}s timeout"
                     )
                     Text("Max Steps: ${maxStepsSlider.roundToInt()}", style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
                     Slider(
@@ -762,23 +762,25 @@ fun SettingsScreen(
                     title = "Runtime Tool Capabilities",
                     trailingText = "${toolDefinitions.size} registered"
                 )
-            }
-
-            items(toolDefinitions, key = { it.name }) { tool ->
-                val enabled = tool.name !in settings.disabledTools
                 SwissSurfaceCard(padding = PaddingValues(0.dp)) {
-                    SwissSettingRow(
-                        icon = PhosphorIcons.Regular.Wrench,
-                        title = tool.name,
-                        description = tool.description,
-                        currentValue = "${tool.category} · ${tool.riskLevel.label}",
-                        trailing = {
-                            Switch(
-                                checked = enabled,
-                                onCheckedChange = { viewModel.setToolEnabled(tool.name, it) }
-                            )
+                    toolDefinitions.forEachIndexed { idx, tool ->
+                        val enabled = tool.name !in settings.disabledTools
+                        SwissSettingRow(
+                            icon = PhosphorIcons.Regular.Wrench,
+                            title = tool.name,
+                            description = tool.description,
+                            currentValue = "${tool.category}, ${tool.riskLevel.label}",
+                            trailing = {
+                                Switch(
+                                    checked = enabled,
+                                    onCheckedChange = { viewModel.setToolEnabled(tool.name, it) }
+                                )
+                            }
+                        )
+                        if (idx < toolDefinitions.lastIndex) {
+                            SwissDivider()
                         }
-                    )
+                    }
                 }
             }
 

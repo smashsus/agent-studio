@@ -7,7 +7,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -205,8 +204,8 @@ fun FilesAndSandboxScreen(
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
-                                borderColor = tokens.border.copy(alpha = 0.45f),
-                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.5f)
+                                borderColor = tokens.border,
+                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.6f)
                             )
                         )
                     }
@@ -275,7 +274,7 @@ fun FilesAndSandboxScreen(
                         Surface(
                             color = tokens.surface2,
                             shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                            border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.55f)),
+                            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -318,7 +317,7 @@ fun FilesAndSandboxScreen(
                         Surface(
                             color = tokens.surface2,
                             shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                            border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.55f)),
+                            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -384,8 +383,8 @@ private fun CompactWorkspaceFileRow(
     Surface(
         color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusCard),
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.55f)),
-        tonalElevation = 1.dp,
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -395,20 +394,12 @@ private fun CompactWorkspaceFileRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                color = tokens.primaryAccent.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = tokens.primaryAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tokens.primaryAccent,
+                modifier = Modifier.size(18.dp)
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = file.name,
@@ -418,7 +409,7 @@ private fun CompactWorkspaceFileRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${file.category} · ${formatFileSize(file.sizeBytes)} · .${file.extension}",
+                    text = "${file.category}, ${formatFileSize(file.sizeBytes)}, .${file.extension}",
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.secondaryText
                 )

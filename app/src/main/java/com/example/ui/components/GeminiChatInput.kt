@@ -92,20 +92,10 @@ fun GeminiChatInputArea(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) tokens.primaryAccent.copy(alpha = 0.78f) else tokens.glassBorder(),
-        animationSpec = tween(150, easing = SwissMotion.standardEasing),
+        targetValue = if (isFocused) tokens.primaryAccent else tokens.border,
+        animationSpec = tween(SwissMotion.fadeDurationMs, easing = SwissMotion.standardEasing),
         label = "gemini_input_border"
     )
-    val containerColor by animateColorAsState(
-        targetValue = if (isFocused) {
-            tokens.surface1.copy(alpha = (tokens.glassTranslucency + 0.08f).coerceIn(0.6f, 0.96f))
-        } else {
-            tokens.glassSurface(useSurface2 = false)
-        },
-        animationSpec = tween(150, easing = SwissMotion.standardEasing),
-        label = "gemini_input_bg"
-    )
-    val canHaze = hazeState != null && tokens.glassBlurEnabled && glassConfig.blurEnabled
 
     val containerModifier = modifier
         .fillMaxWidth()
@@ -114,9 +104,9 @@ fun GeminiChatInputArea(
         .padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
 
     Column(modifier = containerModifier) {
-        val composerShape = RoundedCornerShape(24.dp)
+        val composerShape = RoundedCornerShape(SwissGeometry.radiusComposer)
         Surface(
-            color = if (canHaze) Color.Transparent else containerColor,
+            color = tokens.surface1,
             shape = composerShape,
             border = BorderStroke(SwissGeometry.borderWidth, borderColor),
             tonalElevation = 0.dp,
@@ -124,11 +114,6 @@ fun GeminiChatInputArea(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(composerShape)
-                .glassChromeBlur(
-                    hazeState = hazeState,
-                    useSurface2 = false,
-                    fallbackAlphaOverride = containerColor.alpha
-                )
         ) {
             Column(
                 modifier = Modifier
@@ -146,7 +131,7 @@ fun GeminiChatInputArea(
                             Surface(
                                 color = tokens.primaryAccent.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f)),
+                                border = BorderStroke(SwissGeometry.borderWidth, tokens.primaryAccent.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -188,7 +173,7 @@ fun GeminiChatInputArea(
                             Surface(
                                 color = tokens.secondaryAccent.copy(alpha = 0.13f),
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(0.75.dp, tokens.secondaryAccent.copy(alpha = 0.35f)),
+                                border = BorderStroke(SwissGeometry.borderWidth, tokens.secondaryAccent.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(

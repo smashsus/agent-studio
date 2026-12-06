@@ -26,7 +26,7 @@ val JetBrainsMonoFamily = FontFamily(
 val SwissTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = SpaceGroteskFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSynthesis = FontSynthesis.All,
         fontSize = 24.sp,
         lineHeight = 30.sp,
@@ -34,7 +34,7 @@ val SwissTypography = Typography(
     ),
     headlineMedium = TextStyle(
         fontFamily = SpaceGroteskFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSynthesis = FontSynthesis.All,
         fontSize = 21.sp,
         lineHeight = 27.sp,

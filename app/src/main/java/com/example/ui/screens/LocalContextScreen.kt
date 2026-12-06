@@ -120,7 +120,7 @@ fun LocalContextScreen(
     ) {
         SwissTopBar(
             title = "Local Context",
-            subtitle = "/local_context/ · ${stageState.ftsEngineLabel}",
+            subtitle = "/local_context/ (${stageState.ftsEngineLabel})",
             onBack = onBack,
             hazeState = hazeState,
             actions = {
@@ -181,15 +181,15 @@ fun LocalContextScreen(
                             label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) },
                             shape = RoundedCornerShape(10.dp),
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = tokens.glassSurface(useSurface2 = true),
-                                selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.16f),
+                                containerColor = tokens.surface2,
+                                selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
                                 selectedLabelColor = tokens.primaryAccent
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
-                                borderColor = tokens.glassBorder(),
-                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.55f)
+                                borderColor = tokens.border,
+                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.6f)
                             )
                         )
                     }
@@ -211,7 +211,7 @@ fun LocalContextScreen(
                                 color = tokens.primaryText
                             )
                             Text(
-                                text = "${stageState.includedExcerpts.size} staged · ~${stageState.selectedTokenCount}/${settings.localContextTokenBudget} tokens · Max ${settings.localContextMaxDocs} sections",
+                                text = "${stageState.includedExcerpts.size} staged, ~${stageState.selectedTokenCount}/${settings.localContextTokenBudget} tokens, max ${settings.localContextMaxDocs}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                 color = tokens.secondaryText
                             )
@@ -251,7 +251,7 @@ fun LocalContextScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(sec.heading, style = MaterialTheme.typography.titleSmall, color = tokens.primaryText)
                                 Text(
-                                    "${sec.relativePath} · ~${sec.estimatedTokens} tok",
+                                    "${sec.relativePath} (~${sec.estimatedTokens} tok)",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                     color = tokens.primaryAccent
                                 )
@@ -285,7 +285,7 @@ fun LocalContextScreen(
                     SwissEmptyState(
                         icon = PhosphorIcons.Regular.Folder,
                         title = "No matching Markdown files",
-                        description = "Tap + to create a new Markdown file inside /local_context/."
+                        description = "Create a Markdown file inside /local_context/."
                     )
                 }
             } else {
@@ -317,7 +317,7 @@ fun LocalContextScreen(
                 Column {
                     Text("Edit Markdown", style = MaterialTheme.typography.titleLarge, color = tokens.primaryText)
                     Text(
-                        "$path · ~$tokenEstimate tokens",
+                        "$path (~$tokenEstimate tokens)",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                         color = tokens.primaryAccent
                     )
@@ -444,20 +444,12 @@ private fun ContextFileCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Surface(
-                    color = tokens.primaryAccent.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            PhosphorIcons.Regular.FileText,
-                            contentDescription = null,
-                            tint = tokens.primaryAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                Icon(
+                    PhosphorIcons.Regular.FileText,
+                    contentDescription = null,
+                    tint = tokens.primaryAccent,
+                    modifier = Modifier.size(18.dp)
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = entry.title,
@@ -467,7 +459,7 @@ private fun ContextFileCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${entry.relativePath} · ~${entry.estimatedTokens} tok",
+                        text = "${entry.relativePath} (~${entry.estimatedTokens} tok)",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                         color = tokens.mutedText,
                         maxLines = 1,

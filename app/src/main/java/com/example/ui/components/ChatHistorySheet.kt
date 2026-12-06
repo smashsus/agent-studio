@@ -113,7 +113,7 @@ fun ChatHistorySheet(
                         color = tokens.primaryText
                     )
                     Text(
-                        text = "${summaries.size} saved thread(s)",
+                        text = "${summaries.size} saved threads",
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.secondaryText
                     )
@@ -254,11 +254,11 @@ private fun ConversationHistoryCard(
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
-        color = if (isActive) tokens.primaryAccent.copy(alpha = 0.09f) else tokens.surface2.copy(alpha = 0.65f),
+        color = if (isActive) tokens.primaryAccent.copy(alpha = 0.08f) else tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusCard),
         border = BorderStroke(
             width = SwissGeometry.borderWidth,
-            color = if (isActive) tokens.primaryAccent.copy(alpha = 0.65f) else tokens.border.copy(alpha = 0.55f)
+            color = if (isActive) tokens.primaryAccent.copy(alpha = 0.55f) else tokens.border
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -316,16 +316,11 @@ private fun ConversationHistoryCard(
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = formatRelativeTime(summary.updatedAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.mutedText
-                    )
-                    Text(
-                        text = "·",
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.mutedText
                     )

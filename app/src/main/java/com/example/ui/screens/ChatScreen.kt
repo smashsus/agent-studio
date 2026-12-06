@@ -74,10 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.duotone.Sparkle
 import com.adamglin.phosphoricons.fill.PushPin
 import com.adamglin.phosphoricons.regular.ArrowDown
 import com.adamglin.phosphoricons.regular.ArrowLeft
@@ -111,7 +109,6 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
-import com.example.ui.theme.glassChromeBlur
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -259,7 +256,7 @@ fun ChatScreen(
         when (gitHubContextAttachments.size) {
             0 -> null
             1 -> gitHubContextAttachments.first().let { "${it.repoFullName}: ${it.path}" }
-            else -> "${gitHubContextAttachments.size} files · ${gitHubContextAttachments.first().repoFullName}"
+            else -> "${gitHubContextAttachments.size} files (${gitHubContextAttachments.first().repoFullName})"
         }
     }
     val lastUserContent = remember(messages) {
@@ -401,8 +398,8 @@ fun ChatScreen(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = tokens.surface2,
-                    border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.55f)),
+                    color = tokens.surface1,
+                    border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                     shadowElevation = 0.dp,
                     modifier = Modifier.size(38.dp)
                 ) {
@@ -698,12 +695,12 @@ private fun ChatTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
+            .background(tokens.surface1)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 58.dp)
+                .defaultMinSize(minHeight = 56.dp)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -782,13 +779,13 @@ private fun ChatTopBar(
                     ) {
                         Surface(
                             color = if (rawChatMode) {
-                                tokens.primaryAccent.copy(alpha = 0.14f)
+                                tokens.primaryAccent.copy(alpha = 0.12f)
                             } else {
-                                tokens.secondaryAccent.copy(alpha = 0.15f)
+                                tokens.secondaryAccent.copy(alpha = 0.12f)
                             },
                             shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(
-                                0.75.dp,
+                                SwissGeometry.borderWidth,
                                 if (rawChatMode) tokens.primaryAccent.copy(alpha = 0.35f)
                                 else tokens.secondaryAccent.copy(alpha = 0.35f)
                             ),
@@ -809,14 +806,14 @@ private fun ChatTopBar(
 
                         Surface(
                             color = if (stagedContextCount > 0) {
-                                tokens.success.copy(alpha = 0.14f)
+                                tokens.success.copy(alpha = 0.12f)
                             } else {
-                                tokens.glassSurface(useSurface2 = true)
+                                tokens.surface2
                             },
                             shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(
-                                0.75.dp,
-                                if (stagedContextCount > 0) tokens.success.copy(alpha = 0.4f) else tokens.glassBorder()
+                                SwissGeometry.borderWidth,
+                                if (stagedContextCount > 0) tokens.success.copy(alpha = 0.4f) else tokens.border
                             ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -845,7 +842,7 @@ private fun ChatTopBar(
                         }
 
                         Surface(
-                            color = if (modelMissing) tokens.warning.copy(alpha = 0.14f) else tokens.primaryAccent.copy(alpha = 0.11f),
+                            color = if (modelMissing) tokens.warning.copy(alpha = 0.12f) else tokens.primaryAccent.copy(alpha = 0.10f),
                             shape = RoundedCornerShape(6.dp),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -864,7 +861,7 @@ private fun ChatTopBar(
 
                         if (!rawChatMode) {
                             Surface(
-                                color = tokens.secondaryAccent.copy(alpha = 0.12f),
+                                color = tokens.secondaryAccent.copy(alpha = 0.10f),
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -882,7 +879,7 @@ private fun ChatTopBar(
                             }
 
                             Surface(
-                                color = if (swarmEnabled) tokens.success.copy(alpha = 0.14f) else tokens.glassSurface(useSurface2 = true),
+                                color = if (swarmEnabled) tokens.success.copy(alpha = 0.12f) else tokens.surface2,
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -901,7 +898,7 @@ private fun ChatTopBar(
                         }
 
                         Surface(
-                            color = if (contextMateEnabled) tokens.primaryAccent.copy(alpha = 0.10f) else tokens.glassSurface(useSurface2 = true),
+                            color = if (contextMateEnabled) tokens.primaryAccent.copy(alpha = 0.10f) else tokens.surface2,
                             shape = RoundedCornerShape(6.dp),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -968,8 +965,8 @@ private fun ActivatedSkillsStrip(
 ) {
     val tokens = LocalSwissTokens.current
     Surface(
-        color = tokens.glassSurface(useSurface2 = true),
-        border = BorderStroke(0.75.dp, tokens.glassBorder()),
+        color = tokens.surface2,
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("chat_activated_skills_strip")
@@ -1041,26 +1038,8 @@ private fun EmptyChatConversationState(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            color = tokens.glassSurface(useSurface2 = true),
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
-            modifier = Modifier.size(60.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = PhosphorIcons.Duotone.Sparkle,
-                    contentDescription = null,
-                    tint = tokens.primaryAccent,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
         Text(
-            text = if (rawChatMode) "Raw Chat Ready" else "Agent Tools Ready",
+            text = if (rawChatMode) "New Chat" else "Agent Tools",
             style = MaterialTheme.typography.headlineMedium,
             color = tokens.primaryText,
             textAlign = TextAlign.Center
@@ -1069,11 +1048,7 @@ private fun EmptyChatConversationState(
         Spacer(Modifier.height(6.dp))
 
         Text(
-            text = if (rawChatMode) {
-                "$runtimeLabel · Zero prior context by default"
-            } else {
-                "$runtimeLabel · Tools, planning & Swarm enabled"
-            },
+            text = if (rawChatMode) runtimeLabel else "$runtimeLabel, Tools & Swarm",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.secondaryText,
             textAlign = TextAlign.Center,
@@ -1083,11 +1058,11 @@ private fun EmptyChatConversationState(
         Spacer(Modifier.height(14.dp))
 
         Surface(
-            color = tokens.glassSurface(useSurface2 = false),
-            shape = CircleShape,
-            border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+            color = tokens.surface1,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(onClick = onOpenLocalContextWindow)
                 .testTag("empty_open_local_context_button")
         ) {
@@ -1104,9 +1079,9 @@ private fun EmptyChatConversationState(
                 )
                 Text(
                     text = if (stagedContextCount > 0) {
-                        "Local Context Window · $stagedContextCount selected"
+                        "Local Context ($stagedContextCount)"
                     } else {
-                        "Open Local Context Window (Optional)"
+                        "Local Context"
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = tokens.primaryText
@@ -1124,11 +1099,11 @@ private fun EmptyChatConversationState(
         ) {
             suggestions.forEach { suggestion ->
                 Surface(
-                    color = tokens.glassSurface(useSurface2 = false),
-                    shape = CircleShape,
-                    border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+                    color = tokens.surface1,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable { onSelectSuggestion(suggestion) }
                 ) {
                     Text(

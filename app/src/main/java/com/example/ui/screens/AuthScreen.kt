@@ -124,7 +124,7 @@ fun AuthScreen(
     ) {
         SwissTopBar(
             title = "Providers & Endpoints",
-            subtitle = "Connect APIs, model lists & web sessions",
+            subtitle = "API profiles, model lists, and web sessions",
             onBack = onBack,
             actions = {
                 IconButton(
@@ -174,8 +174,8 @@ fun AuthScreen(
                         )
                         is AuthState.Authenticated -> {
                             val expText = s.expiresAt?.let {
-                                " · Expires ${SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(it))}"
-                            } ?: " · Keystore encrypted"
+                                " (Expires ${SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(it))})"
+                            } ?: " (Keystore encrypted)"
                             Triple(
                                 "Connected",
                                 tokens.success,
@@ -210,7 +210,7 @@ fun AuthScreen(
                     Text(detailText, style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
                     if (preferredMode != ProviderMode.WEB_SESSION && (settings.customBaseUrl.isNotBlank() || settings.modelId.isNotBlank())) {
                         Text(
-                            text = "Active: ${settings.customBaseUrl.ifBlank { "Not set" }} · ${settings.modelId.ifBlank { "Not set" }}",
+                            text = "Active: ${settings.customBaseUrl.ifBlank { "Not set" }} (${settings.modelId.ifBlank { "Not set" }})",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                             color = tokens.primaryAccent
                         )
@@ -304,7 +304,7 @@ fun AuthScreen(
                                 color = tokens.primaryText
                             )
                             Text(
-                                text = "Connect any OpenAI-compatible endpoint. Fetches /models IDs automatically and supports editing after save.",
+                                text = "OpenAI-compatible endpoint with automatic /models discovery.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = tokens.secondaryText
                             )
@@ -335,8 +335,8 @@ fun AuthScreen(
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = baseUrlInput.trimEnd('/') == preset.baseUrl.trimEnd('/'),
-                                    borderColor = tokens.border.copy(alpha = 0.45f),
-                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.5f)
+                                    borderColor = tokens.border,
+                                    selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.6f)
                                 )
                             )
                         }
@@ -490,7 +490,7 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = webPortalUrl,
                         onValueChange = { webPortalUrl = it },
-                        label = { Text("Web Portal HTTPS URL (e.g. https://...)") },
+                        label = { Text("Web Portal HTTPS URL") },
                         singleLine = true,
                         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
                         modifier = Modifier.fillMaxWidth()
@@ -578,7 +578,7 @@ fun AuthScreen(
                         .padding(10.dp),
                     shape = RoundedCornerShape(SwissGeometry.radiusDialog),
                     color = tokens.surface1,
-                    border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.6f))
+                    border = BorderStroke(SwissGeometry.borderWidth, tokens.border)
                 ) {
                     EmbeddedWebSessionView(
                         initialUrl = validUrl,
@@ -614,7 +614,7 @@ private fun SavedProviderCard(
         shape = RoundedCornerShape(SwissGeometry.radiusCard),
         border = BorderStroke(
             SwissGeometry.borderWidth,
-            if (isActive) tokens.primaryAccent.copy(alpha = 0.65f) else tokens.border.copy(alpha = 0.75f)
+            if (isActive) tokens.primaryAccent.copy(alpha = 0.65f) else tokens.border
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -672,7 +672,7 @@ private fun SavedProviderCard(
                         .clickable(onClick = onOpenModels)
                 ) {
                     Text(
-                        text = "${profile.selectedModelId.ifBlank { "Pick model" }} · ${profile.modelIds.size} IDs",
+                        text = "${profile.selectedModelId.ifBlank { "Pick model" }} (${profile.modelIds.size} models)",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                         color = tokens.primaryText,
                         maxLines = 1,
@@ -682,20 +682,20 @@ private fun SavedProviderCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(38.dp)) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(SwissGeometry.minTouchTarget)) {
                         Icon(
                             imageVector = PhosphorIcons.Regular.PencilSimple,
                             contentDescription = "Edit Provider",
                             tint = tokens.primaryAccent,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(SwissGeometry.minTouchTarget)) {
                         Icon(
                             imageVector = PhosphorIcons.Regular.Trash,
                             contentDescription = "Delete Provider",
                             tint = tokens.error,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

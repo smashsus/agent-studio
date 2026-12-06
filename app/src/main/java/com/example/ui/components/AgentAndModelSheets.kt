@@ -131,7 +131,7 @@ fun AgentManagerSheet(
                         color = tokens.primaryText
                     )
                     Text(
-                        text = "${installedAgents.size} installed · Install, switch, or edit instructions & tools",
+                        text = "${installedAgents.size} installed",
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.secondaryText
                     )
@@ -262,11 +262,11 @@ private fun AgentProfileCard(
 ) {
     val tokens = LocalSwissTokens.current
     Surface(
-        color = if (isActive) tokens.primaryAccent.copy(alpha = 0.08f) else tokens.surface2.copy(alpha = 0.72f),
+        color = if (isActive) tokens.primaryAccent.copy(alpha = 0.08f) else tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusCard),
         border = BorderStroke(
             SwissGeometry.borderWidth,
-            if (isActive) tokens.primaryAccent.copy(alpha = 0.65f) else tokens.border.copy(alpha = 0.65f)
+            if (isActive) tokens.primaryAccent.copy(alpha = 0.55f) else tokens.border
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -322,7 +322,7 @@ private fun AgentProfileCard(
                     agent.allowedTools.isEmpty() -> "All enabled tools"
                     else -> "${agent.allowedTools.size} tools"
                 }
-                val modelLabel = agent.preferredModelId.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                val modelLabel = agent.preferredModelId.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()
                 Text(
                     text = "$toolLabel$modelLabel",
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
@@ -665,7 +665,7 @@ fun ModelSelectorSheet(
                         color = tokens.primaryText
                     )
                     Text(
-                        text = activeProvider?.let { "${it.name} · ${rawModels.size} model ID(s)" }
+                        text = activeProvider?.let { "${it.name} (${rawModels.size} models)" }
                             ?: "Connect a provider to fetch /models",
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.secondaryText
@@ -778,11 +778,11 @@ fun ModelSelectorSheet(
                     items(filteredModels, key = { it }) { modelId ->
                         val isSelected = modelId == activeModelId
                         Surface(
-                            color = if (isSelected) tokens.primaryAccent.copy(alpha = 0.10f) else tokens.surface2.copy(alpha = 0.65f),
+                            color = if (isSelected) tokens.primaryAccent.copy(alpha = 0.08f) else tokens.surface1,
                             shape = RoundedCornerShape(SwissGeometry.radiusStandard),
                             border = BorderStroke(
                                 SwissGeometry.borderWidth,
-                                if (isSelected) tokens.primaryAccent.copy(alpha = 0.6f) else tokens.border.copy(alpha = 0.55f)
+                                if (isSelected) tokens.primaryAccent.copy(alpha = 0.55f) else tokens.border
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()

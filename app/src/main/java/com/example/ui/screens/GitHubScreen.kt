@@ -106,7 +106,7 @@ fun GitHubScreen(
         SwissTopBar(
             title = "GitHub",
             subtitle = when (val auth = authState) {
-                is GitHubAuthState.Authenticated -> "@${auth.login} · ${auth.authMethod}"
+                is GitHubAuthState.Authenticated -> "@${auth.login} (${auth.authMethod})"
                 is GitHubAuthState.DeviceFlowPending -> "OAuth Device Flow pending"
                 GitHubAuthState.SignedOut -> "Connect with Keystore-encrypted token or OAuth"
             },
@@ -474,9 +474,9 @@ fun GitHubScreen(
                         color = tokens.secondaryText
                     )
                     Surface(
-                        color = tokens.glassSurface(useSurface2 = true),
+                        color = tokens.surface2,
                         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                        border = BorderStroke(0.75.dp, tokens.glassBorder()),
+                        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -534,7 +534,7 @@ private fun GitHubSignInView(
                 ) {
                     Icon(PhosphorIcons.Regular.ShieldCheck, contentDescription = null, tint = tokens.primaryAccent)
                     Text(
-                        "Zero-Exposure Credential Storage",
+                        "Encrypted Credential Storage",
                         style = MaterialTheme.typography.titleMedium,
                         color = tokens.primaryText
                     )
@@ -595,19 +595,19 @@ private fun GitHubSignInView(
                 }
                 if (authState is GitHubAuthState.DeviceFlowPending) {
                     Text(
-                        "1. Copy the code below and open GitHub verification.\n2. Authorize Agent Studio, then tap Complete Sign-In.",
+                        "1. Copy the code below and open GitHub verification.\n2. Authorize Agent Studio, then choose Complete Sign-In.",
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.secondaryText
                     )
                     Surface(
-                        color = tokens.primaryAccent.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(12.dp),
+                        color = tokens.primaryAccent.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
                         modifier = Modifier.fillMaxWidth().clickable { onCopyCode(authState.userCode) }
                     ) {
                         Text(
                             text = authState.userCode,
                             style = MaterialTheme.typography.headlineSmall.copy(fontFamily = JetBrainsMonoFamily),
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = tokens.primaryAccent,
                             modifier = Modifier.padding(14.dp)
                         )

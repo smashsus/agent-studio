@@ -106,7 +106,7 @@ fun LocalContextWindowSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = tokens.surface1,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
         LazyColumn(
             modifier = Modifier
@@ -130,7 +130,7 @@ fun LocalContextWindowSheet(
                             color = tokens.primaryText
                         )
                         Text(
-                            text = "${stageState.ftsEngineLabel} · Inspect & edit excerpts before sending",
+                            text = stageState.ftsEngineLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.secondaryText
                         )
@@ -159,7 +159,7 @@ fun LocalContextWindowSheet(
                                 text = if (autoRetrieveEnabled) {
                                     "Retrieves top matching Markdown sections on send"
                                 } else {
-                                    "Off — only manually staged or pinned excerpts are attached"
+                                    "Only manually staged or pinned excerpts attach"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = tokens.secondaryText
@@ -266,7 +266,7 @@ fun LocalContextWindowSheet(
                     SwissEmptyState(
                         icon = PhosphorIcons.Regular.FileText,
                         title = "No context excerpts attached",
-                        description = "Raw Chat stays clean. Match your draft above or pick any Markdown section below."
+                        description = "Match your draft or pick a Markdown section below."
                     )
                 }
             } else {
@@ -292,7 +292,7 @@ fun LocalContextWindowSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${excerpt.relativePath} · ~${excerpt.estimatedTokens} tok",
+                                    text = "${excerpt.relativePath} (~${excerpt.estimatedTokens} tok)",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                     color = tokens.mutedText,
                                     maxLines = 1,
@@ -401,7 +401,7 @@ fun LocalContextWindowSheet(
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = tokens.glassSurface(useSurface2 = true),
+                                    containerColor = tokens.surface2,
                                     selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f)
                                 )
                             )
@@ -412,9 +412,9 @@ fun LocalContextWindowSheet(
 
             items(stageState.searchResults.take(10), key = { "${it.relativePath}#${it.heading}#${it.lineStart}" }) { sec ->
                 Surface(
-                    color = tokens.glassSurface(useSurface2 = true),
+                    color = tokens.surface2,
                     shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-                    border = BorderStroke(SwissGeometry.borderWidth, tokens.glassBorder()),
+                    border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -433,7 +433,7 @@ fun LocalContextWindowSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${sec.relativePath} · ~${sec.estimatedTokens} tok",
+                                text = "${sec.relativePath} (~${sec.estimatedTokens} tok)",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                 color = tokens.mutedText
                             )

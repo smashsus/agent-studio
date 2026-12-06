@@ -85,12 +85,7 @@ fun UserMessageBubble(
     val tokens = LocalSwissTokens.current
     val haptics = LocalHapticFeedback.current
     var showActions by rememberSaveable(message.id) { mutableStateOf(false) }
-    val bubbleShape = RoundedCornerShape(
-        topStart = 18.dp,
-        topEnd = 6.dp,
-        bottomStart = 18.dp,
-        bottomEnd = 18.dp
-    )
+    val bubbleShape = RoundedCornerShape(14.dp)
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.End
@@ -98,6 +93,7 @@ fun UserMessageBubble(
         Surface(
             color = tokens.surface2,
             shape = bubbleShape,
+            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .clip(bubbleShape)
@@ -198,17 +194,28 @@ fun AssistantEditorialMessage(
             ?: modelLabel.takeIf { it.isNotBlank() }
             ?: "Assistant"
 
-        Text(
-            text = "$resolvedModel · ${formatMessageTime(message.timestamp)}",
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-            color = tokens.mutedText
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = resolvedModel,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                color = tokens.secondaryText
+            )
+            Text(
+                text = formatMessageTime(message.timestamp),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                color = tokens.mutedText
+            )
+        }
 
         if (!reasoningText.isNullOrBlank()) {
             Surface(
-                color = tokens.secondaryAccent.copy(alpha = 0.08f),
+                color = tokens.surface2,
                 shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-                border = BorderStroke(0.75.dp, tokens.secondaryAccent.copy(alpha = 0.28f)),
+                border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
@@ -279,7 +286,7 @@ fun AssistantEditorialMessage(
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onCopy()
                 },
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     PhosphorIcons.Regular.Copy,
@@ -288,7 +295,7 @@ fun AssistantEditorialMessage(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            IconButton(onClick = onShare, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onShare, modifier = Modifier.size(44.dp)) {
                 Icon(
                     PhosphorIcons.Regular.ShareNetwork,
                     contentDescription = "Share response",
@@ -297,7 +304,7 @@ fun AssistantEditorialMessage(
                 )
             }
             if (onRegenerate != null) {
-                IconButton(onClick = onRegenerate, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onRegenerate, modifier = Modifier.size(44.dp)) {
                     Icon(
                         PhosphorIcons.Regular.ArrowsClockwise,
                         contentDescription = "Regenerate",
@@ -364,7 +371,7 @@ fun ToolExecutionRow(
     Surface(
         color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-        border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.5f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -383,20 +390,12 @@ fun ToolExecutionRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        color = iconTint.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                PhosphorIcons.Regular.TerminalWindow,
-                                contentDescription = null,
-                                tint = iconTint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        PhosphorIcons.Regular.TerminalWindow,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(17.dp)
+                    )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -459,9 +458,9 @@ fun ToolExecutionRow(
                         }
                     }
                     Surface(
-                        color = tokens.glassSurface(useSurface2 = true),
+                        color = tokens.surface2,
                         shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                        border = BorderStroke(0.75.dp, tokens.glassBorder()),
+                        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -556,28 +555,17 @@ fun LiveExecutionProgressCard(executionState: ExecutionUiState) {
 fun SystemNoticeRow(message: MessageEntity) {
     val tokens = LocalSwissTokens.current
     Surface(
-        color = tokens.warning.copy(alpha = 0.07f),
-        shape = RoundedCornerShape(10.dp),
+        color = tokens.surface2,
+        shape = RoundedCornerShape(SwissGeometry.radiusSmall),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.warning.copy(alpha = 0.45f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(16.dp)
-                    .clip(CircleShape)
-                    .background(tokens.warning)
-            )
-            Text(
-                text = message.content,
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.secondaryText
-            )
-        }
+        Text(
+            text = message.content,
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.secondaryText,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
     }
 }
 
@@ -607,7 +595,7 @@ fun ApprovalCheckpointPanel(
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "Approval Required · $toolName",
+                text = "Approve $toolName",
                 style = MaterialTheme.typography.titleSmall,
                 color = tokens.warning
             )

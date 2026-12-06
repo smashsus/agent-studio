@@ -144,7 +144,7 @@ fun MemoryScreen(
         ) {
             Surface(
                 color = tokens.surface2,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(SwissGeometry.radiusStandard),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -164,7 +164,7 @@ fun MemoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(SwissGeometry.radiusSmall))
                                 .background(bgColor)
                                 .clickable { selectedTab = idx }
                                 .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -217,7 +217,7 @@ fun MemoryScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     SwissBadge(
-                                        text = "${msg.role}${msg.toolName?.let { " · $it" } ?: ""}",
+                                        text = "${msg.role}${msg.toolName?.let { ": $it" } ?: ""}",
                                         textColor = tokens.primaryAccent
                                     )
                                     Text(

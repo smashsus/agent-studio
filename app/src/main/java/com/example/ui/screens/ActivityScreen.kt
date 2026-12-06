@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -100,7 +98,7 @@ fun ActivityScreen(
     ) {
         SwissTopBar(
             title = "Activity",
-            subtitle = "${executionState.phase.label} · ${logs.size} events",
+            subtitle = "${executionState.phase.label}, ${logs.size} events",
             onBack = onBack,
             actions = {
                 if (executionState.isRunning) {
@@ -161,8 +159,8 @@ fun ActivityScreen(
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
-                                borderColor = tokens.border.copy(alpha = 0.45f),
-                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.5f)
+                                borderColor = tokens.border,
+                                selectedBorderColor = tokens.primaryAccent.copy(alpha = 0.6f)
                             )
                         )
                     }
@@ -292,8 +290,8 @@ private fun CompactExecutionLogRow(
     Surface(
         color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusCard),
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.55f)),
-        tonalElevation = 1.dp,
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
+        tonalElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(SwissGeometry.radiusCard))
@@ -310,12 +308,6 @@ private fun CompactExecutionLogRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(statusColor)
-                    )
                     Text(
                         text = log.toolName,
                         style = MaterialTheme.typography.titleSmall,
@@ -381,7 +373,7 @@ private fun CompactExecutionLogRow(
                             color = tokens.warning
                         )
                     }
-                    IconButton(onClick = onCopy, modifier = Modifier.size(36.dp).align(Alignment.End)) {
+                    IconButton(onClick = onCopy, modifier = Modifier.size(SwissGeometry.minTouchTarget).align(Alignment.End)) {
                         Icon(
                             PhosphorIcons.Regular.Copy,
                             contentDescription = "Copy execution trace",

@@ -154,7 +154,7 @@ fun WorkspaceScreen(
         modifier = modifier
             .fillMaxSize()
             .imePadding(),
-        showAmbientOrbs = true
+        showAmbientOrbs = false
     ) {
     Column(
         modifier = Modifier
@@ -539,7 +539,7 @@ private fun HomeHeader(
 
             val phaseLabel = buildString {
                 append(executionState.phase.label)
-                executionState.activeToolName?.let { append(" · $it") }
+                executionState.activeToolName?.let { append(": $it") }
             }
 
             SwissStatusIndicator(

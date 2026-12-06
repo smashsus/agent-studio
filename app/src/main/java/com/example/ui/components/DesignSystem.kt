@@ -79,47 +79,10 @@ fun GlassAmbientBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val glassConfig = LocalGlassConfig.current
     Box(
-        modifier = modifier.background(tokens.background)
-    ) {
-        if (showAmbientOrbs && tokens.glassOrbPrimary != Color.Transparent) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .glassBlurLayer(
-                        enabled = tokens.glassBlurEnabled && glassConfig.blurEnabled,
-                        radius = glassConfig.orbBlurRadius
-                    )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 64.dp, y = (-40).dp)
-                        .size(260.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(tokens.glassOrbPrimary, Color.Transparent)
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .offset(x = (-72).dp, y = 48.dp)
-                        .size(280.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(tokens.glassOrbSecondary, Color.Transparent)
-                            )
-                        )
-                )
-            }
-        }
-        content()
-    }
+        modifier = modifier.background(tokens.background),
+        content = content
+    )
 }
 
 @Composable
@@ -127,7 +90,7 @@ fun SwissDivider(modifier: Modifier = Modifier) {
     val tokens = LocalSwissTokens.current
     HorizontalDivider(
         modifier = modifier,
-        thickness = 0.75.dp,
+        thickness = SwissGeometry.borderWidth,
         color = tokens.border.copy(alpha = SwissOpacity.divider)
     )
 }
@@ -145,13 +108,13 @@ fun SwissTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
+            .background(tokens.surface1)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 58.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -228,17 +191,11 @@ fun SwissSectionHeader(
             modifier = Modifier.semantics { heading() }
         )
         if (!trailingText.isNullOrBlank()) {
-            Surface(
-                color = tokens.surface2,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = trailingText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.secondaryText,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
+            Text(
+                text = trailingText,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.mutedText
+            )
         }
     }
 }
@@ -257,8 +214,8 @@ fun SwissSurfaceCard(
         color = if (useSurface2) tokens.surface2 else tokens.surface1,
         shape = GlassShapes.large,
         border = BorderStroke(
-            width = 0.5.dp,
-            color = borderColor ?: tokens.border.copy(alpha = 0.5f)
+            width = SwissGeometry.borderWidth,
+            color = borderColor ?: tokens.border
         ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
@@ -278,33 +235,25 @@ fun SwissStatusIndicator(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
-    val tokens = LocalSwissTokens.current
     val baseModifier = modifier
-        .clip(CircleShape)
+        .clip(RoundedCornerShape(8.dp))
         .then(
             if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
         )
     Surface(
         modifier = baseModifier.defaultMinSize(minHeight = 32.dp),
-        color = color.copy(alpha = 0.12f),
-        shape = CircleShape
+        color = color.copy(alpha = 0.10f),
+        shape = RoundedCornerShape(8.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
-                color = tokens.primaryText,
+                color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -425,20 +374,12 @@ fun SwissSettingRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(
-            color = tokens.primaryAccent.copy(alpha = 0.12f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.size(36.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tokens.primaryAccent,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tokens.secondaryText,
+            modifier = Modifier.size(20.dp)
+        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
@@ -526,7 +467,7 @@ fun SwissOutlinedButton(
             color = tint?.copy(alpha = 0.45f) ?: tokens.glassBorder()
         ),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = tokens.glassSurface(useSurface2 = true),
+            containerColor = Color.Transparent,
             contentColor = contentColor
         ),
         modifier = modifier.defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
@@ -547,25 +488,17 @@ fun SwissEmptyState(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSwissTokens.current
-    SwissSurfaceCard(modifier = modifier, useSurface2 = true) {
+    SwissSurfaceCard(modifier = modifier, useSurface2 = false) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                color = tokens.primaryAccent.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = tokens.primaryAccent,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tokens.secondaryText,
+                modifier = Modifier.size(22.dp)
+            )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = tokens.primaryText)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)

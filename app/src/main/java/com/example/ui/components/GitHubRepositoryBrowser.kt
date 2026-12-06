@@ -197,7 +197,7 @@ fun GitHubRepositoryBrowser(
                             Surface(
                                 color = tokens.primaryAccent.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f))
+                                border = BorderStroke(SwissGeometry.borderWidth, tokens.primaryAccent.copy(alpha = 0.35f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -256,7 +256,7 @@ fun GitHubRepositoryBrowser(
                                     color = tokens.primaryText
                                 )
                                 Text(
-                                    "Scopes: ${auth.scopeSummary} · Android Keystore",
+                                    "Scopes: ${auth.scopeSummary} (Keystore)",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = tokens.secondaryText
                                 )
@@ -277,7 +277,7 @@ fun GitHubRepositoryBrowser(
                                 color = tokens.primaryText
                             )
                             Text(
-                                "Let the AI agent read, pull, commit, branch, and open PRs directly without approval hurdles",
+                                "Allow the agent to read, commit, branch, and open PRs directly",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = tokens.secondaryText
                             )
@@ -358,7 +358,7 @@ fun GitHubRepositoryBrowser(
                             )
                         }
                         Text(
-                            text = "Branch: ${repo.defaultBranch} · ★ ${repo.starsCount} · Issues: ${repo.openIssuesCount} · Updated ${repo.updatedAt}",
+                            text = "${repo.defaultBranch}, ${repo.starsCount} stars, ${repo.openIssuesCount} issues",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                             color = tokens.mutedText
                         )
@@ -404,7 +404,7 @@ fun GitHubRepositoryBrowser(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "★ ${repo.starsCount} · ${repo.openIssuesCount} open issues",
+                                    text = "${repo.starsCount} stars, ${repo.openIssuesCount} open issues",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = tokens.secondaryText
                                 )
@@ -415,7 +415,7 @@ fun GitHubRepositoryBrowser(
                             Surface(
                                 color = tokens.primaryAccent.copy(alpha = 0.14f),
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f)),
+                                border = BorderStroke(SwissGeometry.borderWidth, tokens.primaryAccent.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { branchMenuExpanded = true }
@@ -577,7 +577,7 @@ fun GitHubRepositoryBrowser(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(openedFile.path, style = MaterialTheme.typography.titleSmall, color = tokens.primaryText)
                                         Text(
-                                            "${openedFile.sizeBytes} bytes · sha ${openedFile.sha.take(7)}",
+                                            "${openedFile.sizeBytes} bytes, sha ${openedFile.sha.take(7)}",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                             color = tokens.mutedText
                                         )
@@ -587,9 +587,9 @@ fun GitHubRepositoryBrowser(
                                     }
                                 }
                                 Surface(
-                                    color = tokens.glassSurface(useSurface2 = true),
+                                    color = tokens.surface2,
                                     shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                                    border = BorderStroke(0.75.dp, tokens.glassBorder()),
+                                    border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -604,7 +604,7 @@ fun GitHubRepositoryBrowser(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     SwissOutlinedButton(
-                                        text = if (inContext) "In Context ✓" else "Add to Context",
+                                        text = if (inContext) "In Context" else "Add to Context",
                                         icon = if (inContext) PhosphorIcons.Regular.CheckCircle else PhosphorIcons.Regular.Paperclip,
                                         onClick = {
                                             if (inContext) onRemoveContextFile(repo.fullName, openedFile.path)
@@ -692,7 +692,7 @@ fun GitHubRepositoryBrowser(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = if (entry.isDirectory) "Directory" else "${entry.sizeBytes} B · Tap to view",
+                                                text = if (entry.isDirectory) "Directory" else "${entry.sizeBytes} B",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = tokens.mutedText
                                             )
@@ -749,7 +749,7 @@ fun GitHubRepositoryBrowser(
                                 ) {
                                     Text(rm.name, style = MaterialTheme.typography.titleMedium, color = tokens.primaryText)
                                     SwissOutlinedButton(
-                                        text = if (inContext) "In Context ✓" else "Add to Context",
+                                        text = if (inContext) "In Context" else "Add to Context",
                                         icon = if (inContext) PhosphorIcons.Regular.CheckCircle else PhosphorIcons.Regular.Paperclip,
                                         onClick = {
                                             if (inContext) onRemoveContextFile(repo.fullName, rm.path)
@@ -790,7 +790,7 @@ fun GitHubRepositoryBrowser(
                                 SwissBadge(text = c.shortSha, textColor = tokens.primaryAccent)
                             }
                             Text(
-                                text = "${c.authorName} · ${c.date}",
+                                text = "${c.authorName}, ${c.date}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = tokens.mutedText
                             )
@@ -862,7 +862,7 @@ fun GitHubRepositoryBrowser(
                                     SwissBadge(text = pr.state, textColor = tokens.success)
                                 }
                                 Text(
-                                    "${pr.headBranch} -> ${pr.baseBranch} · @${pr.author} · ${pr.updatedAt}",
+                                    "${pr.headBranch} -> ${pr.baseBranch} (@${pr.author}, ${pr.updatedAt})",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                     color = tokens.mutedText
                                 )
@@ -894,7 +894,7 @@ fun GitHubRepositoryBrowser(
                                     SwissBadge(text = issue.state, textColor = tokens.primaryAccent)
                                 }
                                 Text(
-                                    "@${issue.author} · ${issue.updatedAt}",
+                                    "@${issue.author}, ${issue.updatedAt}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = tokens.mutedText
                                 )

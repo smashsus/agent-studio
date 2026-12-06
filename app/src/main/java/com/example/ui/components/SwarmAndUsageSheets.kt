@@ -110,20 +110,12 @@ fun SwarmConfigSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        color = tokens.primaryAccent.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = PhosphorIcons.Regular.UsersThree,
-                                contentDescription = null,
-                                tint = tokens.primaryAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = PhosphorIcons.Regular.UsersThree,
+                        contentDescription = null,
+                        tint = tokens.primaryAccent,
+                        modifier = Modifier.size(22.dp)
+                    )
                     Column {
                         Text(
                             text = "Swarm Mode",
@@ -131,7 +123,7 @@ fun SwarmConfigSheet(
                             color = tokens.primaryText
                         )
                         Text(
-                            text = "Multi-agent plan · Cross-check critique · Equalization",
+                            text = "Multi-agent planning and cross-critique",
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.secondaryText
                         )
@@ -145,9 +137,9 @@ fun SwarmConfigSheet(
             }
 
             Surface(
-                color = tokens.surface2.copy(alpha = 0.72f),
+                color = tokens.surface2,
                 shape = RoundedCornerShape(SwissGeometry.radiusCard),
-                border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.65f)),
+                border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -324,9 +316,9 @@ private fun SwarmMemberCard(
 ) {
     val tokens = LocalSwissTokens.current
     Surface(
-        color = tokens.surface2.copy(alpha = 0.65f),
+        color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.65f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
@@ -363,7 +355,7 @@ private fun SwarmMemberCard(
                     )
                 }
                 Text(
-                    text = "$providerName · $effectiveModel",
+                    text = "$providerName ($effectiveModel)",
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                     color = tokens.mutedText,
                     maxLines = 1,
@@ -513,7 +505,7 @@ fun TokenUsageOverviewCard(
     Surface(
         color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusCard),
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.7f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(SwissGeometry.radiusCard))
@@ -551,13 +543,13 @@ fun TokenUsageOverviewCard(
                 )
             }
             Text(
-                text = "In: ${formatTokenCount(overall.totalInputTokens)} (Instr ${formatTokenCount(overall.inputInstructionsTokens)} · Msgs ${formatTokenCount(overall.inputMessagesTokens)})  |  " +
-                    "Out: ${formatTokenCount(overall.totalOutputTokens)} (Think ${formatTokenCount(overall.outputThinkingTokens)} · Reply ${formatTokenCount(overall.outputResponseTokens)})",
+                text = "In: ${formatTokenCount(overall.totalInputTokens)} (Instr ${formatTokenCount(overall.inputInstructionsTokens)}, Msgs ${formatTokenCount(overall.inputMessagesTokens)})  |  " +
+                    "Out: ${formatTokenCount(overall.totalOutputTokens)} (Think ${formatTokenCount(overall.outputThinkingTokens)}, Reply ${formatTokenCount(overall.outputResponseTokens)})",
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                 color = tokens.secondaryText
             )
             Text(
-                text = "${snapshot.byProvider.size} provider(s) · ${snapshot.byModel.size} model(s) · Tap for full breakdown",
+                text = "${snapshot.byProvider.size} providers, ${snapshot.byModel.size} models",
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.mutedText
             )
@@ -672,9 +664,9 @@ fun TokenUsageSheet(
 private fun TokenBucketCard(bucket: TokenBucket) {
     val tokens = LocalSwissTokens.current
     Surface(
-        color = tokens.surface2.copy(alpha = 0.65f),
+        color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusCard),
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.border.copy(alpha = 0.65f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -695,7 +687,7 @@ private fun TokenBucketCard(bucket: TokenBucket) {
                     )
                     if (bucket.subtitle.isNotBlank()) {
                         Text(
-                            text = "${bucket.subtitle} · ${bucket.requestCount} calls (${bucket.exactReportedCount} API-reported)",
+                            text = "${bucket.subtitle} (${bucket.requestCount} calls, ${bucket.exactReportedCount} API)",
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.mutedText
                         )
@@ -715,7 +707,7 @@ private fun TokenBucketCard(bucket: TokenBucket) {
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "INPUT · ${formatTokenCount(bucket.totalInputTokens)}",
+                        text = "Input (${formatTokenCount(bucket.totalInputTokens)})",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = tokens.primaryText
@@ -734,7 +726,7 @@ private fun TokenBucketCard(bucket: TokenBucket) {
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "OUTPUT · ${formatTokenCount(bucket.totalOutputTokens)}",
+                        text = "Output (${formatTokenCount(bucket.totalOutputTokens)})",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = tokens.primaryText

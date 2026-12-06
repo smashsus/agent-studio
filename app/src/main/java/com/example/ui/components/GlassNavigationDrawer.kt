@@ -170,80 +170,30 @@ private fun GlassNavigationDrawerSheet(
     onCloseDrawer: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    val glassConfig = LocalGlassConfig.current
-    val sheetShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+    val sheetShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
 
     ModalDrawerSheet(
-        drawerContainerColor = Color.Transparent,
+        drawerContainerColor = tokens.surface1,
         drawerContentColor = tokens.primaryText,
         drawerTonalElevation = 0.dp,
         drawerShape = sheetShape,
         windowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier
             .fillMaxHeight()
-            .widthIn(min = 276.dp, max = 320.dp)
+            .widthIn(min = 276.dp, max = 312.dp)
             .testTag("glass_navigation_drawer_sheet")
     ) {
-        val useRealHaze = backdropHazeState != null && tokens.glassBlurEnabled && glassConfig.blurEnabled
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(sheetShape)
-                .then(
-                    if (useRealHaze) {
-                        Modifier
-                            .glassChromeBlur(hazeState = backdropHazeState, useSurface2 = false)
-                            .border(
-                                width = glassConfig.borderWidth,
-                                brush = glassConfig.highlightBorderBrush(tokens = tokens),
-                                shape = sheetShape
-                            )
-                    } else {
-                        Modifier.glassSurface(
-                            shape = sheetShape,
-                            elevated = false,
-                            borderWidth = glassConfig.borderWidth
-                        )
-                    }
+                .background(tokens.surface1)
+                .border(
+                    width = SwissGeometry.borderWidth,
+                    color = tokens.border,
+                    shape = sheetShape
                 )
         ) {
-            if (tokens.hasAmbientOrbs) {
-                // Subtle blurred ambient glow inside drawer backdrop while foreground stays razor-sharp
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .glassBlurLayer(
-                            enabled = tokens.glassBlurEnabled && glassConfig.blurEnabled,
-                            radius = glassConfig.orbBlurRadius
-                        )
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 36.dp, y = (-24).dp)
-                            .size(160.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(tokens.glassOrbPrimary, Color.Transparent)
-                                )
-                            )
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .offset(x = (-32).dp, y = 24.dp)
-                            .size(180.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(tokens.glassOrbSecondary, Color.Transparent)
-                                )
-                            )
-                    )
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -264,19 +214,6 @@ private fun GlassNavigationDrawerSheet(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .glassSurface(shape = GlassShapes.medium, elevated = true),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = PhosphorIcons.Duotone.Sparkle,
-                                contentDescription = null,
-                                tint = tokens.primaryAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Agent Studio",
@@ -322,15 +259,8 @@ private fun GlassNavigationDrawerSheet(
 
                 SwissDivider()
 
-                Text(
-                    text = "PANELS",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                    color = tokens.mutedText,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-
-                // 5 Core Panels
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Core Panels
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     panels.forEach { item ->
                         GlassDrawerNavRow(item = item)
                     }
@@ -338,37 +268,11 @@ private fun GlassNavigationDrawerSheet(
 
                 if (utilities.isNotEmpty()) {
                     SwissDivider()
-                    Text(
-                        text = "WORKSPACE & TOOLS",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                        color = tokens.mutedText,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         utilities.forEach { util ->
                             GlassDrawerUtilityRow(item = util)
                         }
                     }
-                }
-
-                Spacer(Modifier.weight(1f, fill = false))
-                Spacer(Modifier.height(4.dp))
-
-                Surface(
-                    color = tokens.glassSurface(useSurface2 = true),
-                    shape = GlassShapes.medium,
-                    border = BorderStroke(
-                        width = glassConfig.borderWidth,
-                        brush = glassConfig.highlightBorderBrush(tokens = tokens)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Zero Prior Context · Local Markdown & Skills remain opt-in.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.secondaryText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                    )
                 }
             }
         }
@@ -381,7 +285,7 @@ private fun GlassDrawerNavRow(item: GlassDrawerPanelItem) {
 
     val containerColor by animateColorAsState(
         targetValue = if (item.isSelected) {
-            tokens.primaryAccent.copy(alpha = if (tokens.isDark) 0.20f else 0.12f)
+            tokens.primaryAccent.copy(alpha = if (tokens.isDark) 0.14f else 0.09f)
         } else {
             Color.Transparent
         },
@@ -391,16 +295,11 @@ private fun GlassDrawerNavRow(item: GlassDrawerPanelItem) {
 
     Surface(
         color = containerColor,
-        shape = GlassShapes.medium,
-        border = if (item.isSelected) {
-            BorderStroke(0.75.dp, tokens.primaryAccent.copy(alpha = 0.35f))
-        } else {
-            null
-        },
+        shape = GlassShapes.small,
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 52.dp)
-            .clip(GlassShapes.medium)
+            .defaultMinSize(minHeight = 50.dp)
+            .clip(GlassShapes.small)
             .clickable(onClick = item.onClick)
             .testTag(item.testTag)
     ) {
@@ -411,26 +310,12 @@ private fun GlassDrawerNavRow(item: GlassDrawerPanelItem) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(GlassShapes.small)
-                    .background(
-                        if (item.isSelected) {
-                            tokens.primaryAccent.copy(alpha = 0.18f)
-                        } else {
-                            tokens.surface2.copy(alpha = 0.55f)
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (item.isSelected) item.selectedIcon else item.unselectedIcon,
-                    contentDescription = item.label,
-                    tint = if (item.isSelected) tokens.primaryAccent else tokens.secondaryText,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            Icon(
+                imageVector = if (item.isSelected) item.selectedIcon else item.unselectedIcon,
+                contentDescription = item.label,
+                tint = if (item.isSelected) tokens.primaryAccent else tokens.secondaryText,
+                modifier = Modifier.size(19.dp)
+            )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(

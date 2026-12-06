@@ -95,11 +95,11 @@ fun HomeWelcomeSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SwissGeometry.sectionSpacing)
     ) {
-        // Unified Clean Tonal Hero Card
+        // Hero Card
         Surface(
             color = tokens.surface1,
             shape = GlassShapes.large,
-            border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.55f)),
+            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -112,37 +112,18 @@ fun HomeWelcomeSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            color = tokens.primaryAccent.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = PhosphorIcons.Regular.Cpu,
-                                    contentDescription = null,
-                                    tint = tokens.primaryAccent,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                        Column {
-                            Text(
-                                text = "Agent Studio",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tokens.primaryAccent
-                            )
-                            Text(
-                                text = if (authState is AuthState.Authenticated) "Runtime Armed" else "Setup Needed",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = tokens.mutedText
-                            )
-                        }
+                    Column {
+                        Text(
+                            text = "Workspace",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = tokens.primaryText,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = if (authState is AuthState.Authenticated) "Connected" else "Not connected",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.mutedText
+                        )
                     }
 
                     val heroModelBadge = if (preferredMode == ProviderMode.WEB_SESSION) {
@@ -151,7 +132,7 @@ fun HomeWelcomeSection(
                         modelId.ifBlank { "Set Model ID" }
                     }
                     Surface(
-                        color = (if (preferredMode != ProviderMode.WEB_SESSION && modelId.isBlank()) tokens.warning else tokens.primaryAccent).copy(alpha = 0.12f),
+                        color = (if (preferredMode != ProviderMode.WEB_SESSION && modelId.isBlank()) tokens.warning else tokens.primaryAccent).copy(alpha = 0.10f),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -170,25 +151,17 @@ fun HomeWelcomeSection(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Autonomous Workspace",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = tokens.primaryText,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = if (authState is AuthState.Authenticated && preferredMode != ProviderMode.WEB_SESSION) {
-                            "Provider-neutral agent runtime with shell, JS sandbox, file artifacts, web research, and Android tools."
-                        } else {
-                            "Connect any OpenAI-compatible HTTPS endpoint or Web Session to run multi-step local tool workflows."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.secondaryText
-                    )
-                }
+                Text(
+                    text = if (authState is AuthState.Authenticated && preferredMode != ProviderMode.WEB_SESSION) {
+                        "Run shell commands, JavaScript scripts, file edits, and web searches."
+                    } else {
+                        "Connect an OpenAI-compatible HTTPS endpoint or Web Session."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.secondaryText
+                )
 
-                // Tonal Capability Chips
+                // Interactive Controls
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -197,8 +170,9 @@ fun HomeWelcomeSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = tokens.secondaryAccent.copy(alpha = 0.12f),
+                        color = tokens.surface2,
                         shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onOpenAgents)
@@ -207,43 +181,38 @@ fun HomeWelcomeSection(
                         Text(
                             text = activeAgentHandle,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = tokens.secondaryAccent,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            fontWeight = FontWeight.Medium,
+                            color = tokens.primaryText,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
                     }
                     Surface(
-                        color = (if (swarmEnabled) tokens.success else tokens.surface2),
+                        color = if (swarmEnabled) tokens.success else tokens.surface2,
                         shape = RoundedCornerShape(8.dp),
+                        border = if (swarmEnabled) null else BorderStroke(SwissGeometry.borderWidth, tokens.border),
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onOpenSwarm)
                             .testTag("home_swarm_badge")
                     ) {
                         Text(
-                            text = if (swarmEnabled) "Swarm x$swarmAgentCount Active" else "Swarm Mode",
+                            text = if (swarmEnabled) "Swarm x$swarmAgentCount" else "Swarm",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (swarmEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = FontWeight.Medium,
                             color = if (swarmEnabled) androidx.compose.ui.graphics.Color.White else tokens.secondaryText,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
                     }
-                    SwissBadge(
-                        text = "$toolCount Tools Ready",
-                        textColor = tokens.secondaryText
-                    )
-                    SwissBadge(
+                    Text(
                         text = autonomyLevel.label,
-                        textColor = tokens.secondaryAccent
-                    )
-                    SwissBadge(
-                        text = if (preferredMode == ProviderMode.WEB_SESSION) "Browser Mode" else "API Mode",
-                        textColor = tokens.success
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.mutedText,
+                        modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
 
                 SwissPrimaryButton(
-                    text = "Open Chat Space",
+                    text = "Open Chat",
                     onClick = onOpenChat,
                     icon = PhosphorIcons.Regular.ChatsCircle,
                     modifier = Modifier
@@ -302,32 +271,27 @@ fun HomeWelcomeSection(
                         color = tokens.primaryText,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Surface(
-                        color = tokens.primaryAccent.copy(alpha = 0.11f),
-                        shape = CircleShape,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onOpenHistory)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                             .testTag("home_all_threads_button")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "All (${recentSummaries.size})",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tokens.primaryAccent
-                            )
-                            Icon(
-                                imageVector = PhosphorIcons.Regular.CaretRight,
-                                contentDescription = null,
-                                tint = tokens.primaryAccent,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
+                        Text(
+                            text = "All (${recentSummaries.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = tokens.primaryAccent
+                        )
+                        Icon(
+                            imageVector = PhosphorIcons.Regular.CaretRight,
+                            contentDescription = null,
+                            tint = tokens.primaryAccent,
+                            modifier = Modifier.size(12.dp)
+                        )
                     }
                 }
 
@@ -341,26 +305,15 @@ fun HomeWelcomeSection(
             }
         }
 
-        // Mission Launchpad (2x2 Flat-Semi Material Grid)
+        // Launchpad
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Launchpad",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tokens.primaryText,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = "Tap to load prompt",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.mutedText
-                )
-            }
+            Text(
+                text = "Launchpad",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = tokens.primaryText,
+                modifier = Modifier.semantics { heading() }
+            )
 
             val templates = listOf(
                 MissionTemplate(
@@ -428,7 +381,7 @@ private fun LaunchpadTileCard(
     Surface(
         color = tokens.surface1,
         shape = GlassShapes.large,
-        border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.5f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         tonalElevation = 0.dp,
         modifier = modifier
             .defaultMinSize(minHeight = 122.dp)
@@ -524,11 +477,11 @@ private fun RecentThreadRow(
 ) {
     val tokens = LocalSwissTokens.current
     Surface(
-        color = if (isActive) tokens.primaryAccent.copy(alpha = 0.08f) else tokens.surface1,
+        color = if (isActive) tokens.primaryAccent.copy(alpha = 0.06f) else tokens.surface1,
         shape = GlassShapes.large,
         border = BorderStroke(
-            width = if (isActive) 0.75.dp else 0.5.dp,
-            color = if (isActive) tokens.primaryAccent.copy(alpha = 0.5f) else tokens.border.copy(alpha = 0.45f)
+            width = SwissGeometry.borderWidth,
+            color = if (isActive) tokens.primaryAccent.copy(alpha = 0.45f) else tokens.border
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -543,20 +496,12 @@ private fun RecentThreadRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                color = if (summary.isPinned || isActive) tokens.primaryAccent.copy(alpha = 0.14f) else tokens.surface2,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.size(34.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (summary.isPinned) PhosphorIcons.Fill.PushPin else PhosphorIcons.Regular.ChatsCircle,
-                        contentDescription = null,
-                        tint = if (summary.isPinned || isActive) tokens.primaryAccent else tokens.secondaryText,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = if (summary.isPinned) PhosphorIcons.Fill.PushPin else PhosphorIcons.Regular.ChatsCircle,
+                contentDescription = null,
+                tint = if (summary.isPinned || isActive) tokens.primaryAccent else tokens.secondaryText,
+                modifier = Modifier.size(18.dp)
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -587,18 +532,12 @@ private fun RecentThreadRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.mutedText
                 )
-                Spacer(Modifier.height(3.dp))
-                Surface(
-                    color = tokens.surface2,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = "${summary.messageCount}m",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.secondaryText,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                    )
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${summary.messageCount} msgs",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.mutedText
+                )
             }
         }
     }

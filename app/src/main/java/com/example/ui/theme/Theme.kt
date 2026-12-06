@@ -54,34 +54,22 @@ data class SwissTokens(
     val hasAmbientOrbs: Boolean = false,
     val onPrimaryAccent: Color = if (isDark) Color(0xFF091224) else Color.White,
     val glassBackdropTop: Color = background,
-    val glassBackdropBottom: Color = surface2,
-    val glassOrbPrimary: Color = primaryAccent.copy(alpha = 0.12f),
-    val glassOrbSecondary: Color = secondaryAccent.copy(alpha = 0.10f),
-    val glassHighlightBorder: Color = Color.White.copy(alpha = 0.65f),
-    val glassTranslucency: Float = 0.82f,
-    val glassBlurEnabled: Boolean = true
+    val glassBackdropBottom: Color = background,
+    val glassOrbPrimary: Color = Color.Transparent,
+    val glassOrbSecondary: Color = Color.Transparent,
+    val glassHighlightBorder: Color = border,
+    val glassTranslucency: Float = 0.96f,
+    val glassBlurEnabled: Boolean = false
 ) {
     fun glassSurface(useSurface2: Boolean = false): Color {
         val base = if (useSurface2) surface2 else surface1
-        val effectiveTranslucency = if (glassBlurEnabled) {
-            glassTranslucency
-        } else {
-            maxOf(glassTranslucency, 0.96f)
-        }
-        val alpha = if (useSurface2) {
-            (effectiveTranslucency - 0.04f).coerceIn(0.45f, 1.0f)
-        } else {
-            effectiveTranslucency.coerceIn(0.50f, 1.0f)
-        }
+        if (!glassBlurEnabled) return base
+        val alpha = glassTranslucency.coerceIn(0.86f, 1.0f)
         return base.copy(alpha = alpha)
     }
 
     fun glassBorder(custom: Color? = null): Color {
-        return custom ?: if (isDark) {
-            border.copy(alpha = 0.72f)
-        } else {
-            border.copy(alpha = 0.68f)
-        }
+        return custom ?: border
     }
 }
 
@@ -91,35 +79,35 @@ object SwissGeometry {
     val spacing = 8.dp
     val sectionSpacing = 20.dp
     val cardPadding = 16.dp
-    val radiusSmall = 10.dp
-    val radiusStandard = 14.dp
-    val radiusCard = 18.dp
-    val radiusComposer = 24.dp
-    val radiusLarge = 20.dp
-    val radiusDialog = 24.dp
-    val borderWidth = 0.75.dp
-    val iconSize = 21.dp
-    val bottomNavHeight = 74.dp
+    val radiusSmall = 8.dp
+    val radiusStandard = 10.dp
+    val radiusCard = 12.dp
+    val radiusComposer = 16.dp
+    val radiusLarge = 12.dp
+    val radiusDialog = 16.dp
+    val borderWidth = 1.dp
+    val iconSize = 20.dp
+    val bottomNavHeight = 68.dp
 }
 
 object SwissOpacity {
     const val primaryText = 1.00f
-    const val secondaryText = 0.76f
+    const val secondaryText = 0.78f
     const val metadata = 0.65f
     const val disabled = 0.38f
     const val placeholder = 0.62f
-    const val divider = 0.45f
-    const val pressOverlay = 0.08f
-    const val modalBackdrop = 0.55f
+    const val divider = 0.65f
+    const val pressOverlay = 0.06f
+    const val modalBackdrop = 0.45f
 }
 
 object SwissMotion {
     val standardEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
     const val pressDurationMs = 120
-    const val fadeDurationMs = 160
-    const val expandDurationMs = 200
-    const val screenDurationMs = 220
-    const val dialogDurationMs = 180
+    const val fadeDurationMs = 140
+    const val expandDurationMs = 160
+    const val screenDurationMs = 180
+    const val dialogDurationMs = 150
 }
 
 private val LightTokens = SwissTokens(
@@ -141,9 +129,9 @@ private val LightTokens = SwissTokens(
     onPrimaryAccent = Color.White,
     glassBackdropTop = GlassLightBackdropTop,
     glassBackdropBottom = GlassLightBackdropBottom,
-    glassOrbPrimary = Color(0xFF7FA8E8).copy(alpha = 0.14f),
-    glassOrbSecondary = Color(0xFF8AA8D8).copy(alpha = 0.10f),
-    glassHighlightBorder = Color.White.copy(alpha = 0.76f)
+    glassOrbPrimary = Color.Transparent,
+    glassOrbSecondary = Color.Transparent,
+    glassHighlightBorder = GlassLightBorder
 )
 
 private val DarkTokens = SwissTokens(
@@ -162,12 +150,12 @@ private val DarkTokens = SwissTokens(
     error = GlassDarkError,
     isDark = true,
     hasAmbientOrbs = false,
-    onPrimaryAccent = Color(0xFF091224),
+    onPrimaryAccent = Color(0xFF0A1424),
     glassBackdropTop = GlassDarkBackdropTop,
     glassBackdropBottom = GlassDarkBackdropBottom,
-    glassOrbPrimary = Color(0xFF3E6AC2).copy(alpha = 0.18f),
-    glassOrbSecondary = Color(0xFF355FA8).copy(alpha = 0.14f),
-    glassHighlightBorder = Color(0xFF9BB6E6).copy(alpha = 0.22f)
+    glassOrbPrimary = Color.Transparent,
+    glassOrbSecondary = Color.Transparent,
+    glassHighlightBorder = GlassDarkBorder
 )
 
 private val OledTokens = SwissTokens(
@@ -186,12 +174,12 @@ private val OledTokens = SwissTokens(
     error = GlassDarkError,
     isDark = true,
     hasAmbientOrbs = false,
-    onPrimaryAccent = Color(0xFF091224),
+    onPrimaryAccent = Color(0xFF0A1424),
     glassBackdropTop = OledBackground,
     glassBackdropBottom = OledBackground,
     glassOrbPrimary = Color.Transparent,
     glassOrbSecondary = Color.Transparent,
-    glassHighlightBorder = Color(0xFF3F3F46).copy(alpha = 0.45f)
+    glassHighlightBorder = OledBorder
 )
 
 fun tokensForTheme(mode: ThemeMode, systemIsDark: Boolean = false): SwissTokens = when (mode) {

@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
@@ -216,9 +214,9 @@ fun MarkdownMessageContent(
 
                     is MarkdownBlock.Quote -> {
                         Surface(
-                            color = tokens.surface2.copy(alpha = 0.65f),
+                            color = tokens.surface2,
                             shape = RoundedCornerShape(SwissGeometry.radiusSmall),
-                            border = BorderStroke(0.5.dp, tokens.border.copy(alpha = 0.5f)),
+                            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -251,7 +249,7 @@ fun MarkdownMessageContent(
                         Surface(
                             color = tokens.surface1,
                             shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-                            border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.55f)),
+                            border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -313,8 +311,8 @@ fun MarkdownMessageContent(
                     MarkdownBlock.HorizontalRule -> {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 6.dp),
-                            thickness = 0.75.dp,
-                            color = tokens.border.copy(alpha = 0.7f)
+                            thickness = SwissGeometry.borderWidth,
+                            color = tokens.border
                         )
                     }
                 }
@@ -351,72 +349,48 @@ private fun MarkdownHeadingBlock(
                         codeBg = tokens.surface2,
                         strikethroughColor = tokens.mutedText
                     ),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = tokens.primaryText
                 )
                 Spacer(Modifier.height(6.dp))
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = tokens.border.copy(alpha = 0.85f)
+                    color = tokens.border
                 )
             }
 
             2 -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(18.dp)
-                            .clip(CircleShape)
-                            .background(tokens.primaryAccent)
-                    )
-                    Text(
-                        text = formatInlineMarkdown(
-                            text = block.text,
-                            accentColor = tokens.primaryAccent,
-                            codeBg = tokens.surface2,
-                            strikethroughColor = tokens.mutedText
-                        ),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = tokens.primaryText,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                Text(
+                    text = formatInlineMarkdown(
+                        text = block.text,
+                        accentColor = tokens.primaryAccent,
+                        codeBg = tokens.surface2,
+                        strikethroughColor = tokens.mutedText
+                    ),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = tokens.primaryText
+                )
                 Spacer(Modifier.height(5.dp))
                 HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = tokens.border.copy(alpha = 0.55f)
+                    thickness = 1.dp,
+                    color = tokens.border.copy(alpha = 0.7f)
                 )
             }
 
             3 -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(tokens.primaryAccent.copy(alpha = 0.8f))
-                    )
-                    Text(
-                        text = formatInlineMarkdown(
-                            text = block.text,
-                            accentColor = tokens.primaryAccent,
-                            codeBg = tokens.surface2,
-                            strikethroughColor = tokens.mutedText
-                        ),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = tokens.primaryText
-                    )
-                }
+                Text(
+                    text = formatInlineMarkdown(
+                        text = block.text,
+                        accentColor = tokens.primaryAccent,
+                        codeBg = tokens.surface2,
+                        strikethroughColor = tokens.mutedText
+                    ),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = tokens.primaryText
+                )
             }
 
             else -> {
@@ -448,15 +422,15 @@ private fun MarkdownTableCard(table: MarkdownBlock.Table) {
     val totalRows = 1 + table.rows.size
     val minColPx = with(density) { 74.dp.roundToPx() }
     val maxColPx = with(density) { 250.dp.roundToPx() }
-    val borderStrokePx = with(density) { 0.75.dp.toPx() }
+    val borderStrokePx = with(density) { SwissGeometry.borderWidth.toPx() }
     val headerBg = tokens.surface2
-    val zebraBg = tokens.surface2.copy(alpha = 0.38f)
-    val gridColor = tokens.border.copy(alpha = 0.65f)
+    val zebraBg = tokens.surface2.copy(alpha = 0.4f)
+    val gridColor = tokens.border
 
     Surface(
         color = tokens.surface1,
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
-        border = BorderStroke(0.75.dp, tokens.border.copy(alpha = 0.65f)),
+        border = BorderStroke(SwissGeometry.borderWidth, tokens.border),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("markdown_table")

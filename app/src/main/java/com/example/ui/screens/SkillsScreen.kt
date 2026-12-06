@@ -126,7 +126,7 @@ fun SkillsScreen(
     ) {
         SwissTopBar(
             title = "Skills",
-            subtitle = "/skills/ · Modular SKILL.md definitions",
+            subtitle = "/skills/ (SKILL.md)",
             onBack = onBack,
             hazeState = hazeState,
             actions = {
@@ -235,7 +235,7 @@ fun SkillsScreen(
                     SwissEmptyState(
                         icon = PhosphorIcons.Regular.Wrench,
                         title = "No skills matched",
-                        description = "Tap + to create a custom SKILL.md or import one."
+                        description = "Create a custom SKILL.md or import one."
                     )
                 }
             } else {
@@ -404,20 +404,12 @@ private fun SkillCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Surface(
-                    color = tokens.primaryAccent.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            PhosphorIcons.Regular.Wrench,
-                            contentDescription = null,
-                            tint = tokens.primaryAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                Icon(
+                    PhosphorIcons.Regular.Wrench,
+                    contentDescription = null,
+                    tint = tokens.primaryAccent,
+                    modifier = Modifier.size(18.dp)
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = skill.name,
@@ -427,7 +419,7 @@ private fun SkillCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${skill.folderPath}/SKILL.md · ~${skill.estimatedTokens} tok",
+                        text = "${skill.folderPath}/SKILL.md (~${skill.estimatedTokens} tok)",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                         color = tokens.mutedText,
                         maxLines = 1,
@@ -483,8 +475,8 @@ private fun SkillCard(
                 },
                 shape = RoundedCornerShape(10.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = tokens.glassSurface(useSurface2 = true),
-                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.16f),
+                    containerColor = tokens.surface2,
+                    selectedContainerColor = tokens.primaryAccent.copy(alpha = 0.14f),
                     selectedLabelColor = tokens.primaryAccent
                 )
             )

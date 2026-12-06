@@ -125,7 +125,7 @@ fun McpManagerSheet(
                     )
                     val totalTools = servers.filter { it.enabled }.sumOf { it.tools.size }
                     Text(
-                        text = "${servers.count { it.enabled }} enabled · $totalTools remote tools active",
+                        text = "${servers.count { it.enabled }} enabled, $totalTools tools",
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.secondaryText
                     )
@@ -250,14 +250,14 @@ private fun McpServerCard(
     var expanded by rememberSaveable(server.id) { mutableStateOf(false) }
 
     Surface(
-        color = tokens.surface2.copy(alpha = if (server.enabled) 0.9f else 0.55f),
+        color = if (server.enabled) tokens.surface1 else tokens.surface2,
         shape = RoundedCornerShape(SwissGeometry.radiusStandard),
         border = BorderStroke(
-            width = if (server.enabled && server.lastError == null) 0.75.dp else 0.5.dp,
+            width = SwissGeometry.borderWidth,
             color = when {
                 server.lastError != null -> tokens.error.copy(alpha = 0.55f)
                 server.enabled -> tokens.primaryAccent.copy(alpha = 0.45f)
-                else -> tokens.border.copy(alpha = 0.45f)
+                else -> tokens.border
             }
         ),
         modifier = Modifier.fillMaxWidth()
@@ -627,7 +627,7 @@ fun ObscuraConfigDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Replaces static HTTP fetch with Obscura JS-rendered DOM-to-Markdown extraction, stealth anti-bot masking, and tracker blocking.",
+                    text = "JS-rendered DOM-to-Markdown extraction with optional stealth masking and tracker blocking.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.secondaryText
                 )

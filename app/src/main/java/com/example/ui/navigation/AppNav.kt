@@ -222,7 +222,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
         GlassDrawerPanelItem(
             id = "chats",
             label = "Chats",
-            subtitle = if (settings.rawChatMode) "Zero prior context · Raw Chat" else "Agent Tools & Swarm mode",
+            subtitle = if (settings.rawChatMode) "Raw chat" else "Agent tools and swarm",
             selectedIcon = PhosphorIcons.Fill.ChatsCircle,
             unselectedIcon = PhosphorIcons.Regular.ChatsCircle,
             isSelected = currentDestination?.hasRoute(ChatRoute::class) == true,
@@ -233,7 +233,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
         GlassDrawerPanelItem(
             id = "workspace",
             label = "Workspace",
-            subtitle = "Launchpad, active mission & quick actions",
+            subtitle = "Launchpad and active tasks",
             selectedIcon = PhosphorIcons.Fill.House,
             unselectedIcon = PhosphorIcons.Regular.House,
             isSelected = currentDestination?.hasRoute(WorkspaceRoute::class) == true,
@@ -244,7 +244,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
         GlassDrawerPanelItem(
             id = "github",
             label = "GitHub",
-            subtitle = "Browse repos, PRs & direct push/pull",
+            subtitle = "Repositories, branches, and PRs",
             selectedIcon = PhosphorIcons.Fill.Code,
             unselectedIcon = PhosphorIcons.Regular.Code,
             isSelected = currentDestination?.hasRoute(GitHubRoute::class) == true,
@@ -255,7 +255,7 @@ fun AgentStudioAppRoot(viewModel: MainViewModel) {
         GlassDrawerPanelItem(
             id = "settings",
             label = "Settings",
-            subtitle = "Models, Raw Chat, Appearance & tools",
+            subtitle = "Models, appearance, and tools",
             selectedIcon = PhosphorIcons.Fill.GearSix,
             unselectedIcon = PhosphorIcons.Regular.GearSix,
             isSelected = currentDestination?.hasRoute(SettingsRoute::class) == true,
@@ -492,7 +492,7 @@ private fun GlassBottomNavigationBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
+            .background(tokens.surface1)
             .navigationBarsPadding()
     ) {
         SwissDivider()

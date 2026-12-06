@@ -37,7 +37,7 @@ data class GlassThemeConfig(
     val translucency: Float = 0.78f,
     val surfaceBlurRadius: Dp = 20.dp,
     val orbBlurRadius: Dp = 64.dp,
-    val borderWidth: Dp = 0.75.dp,
+    val borderWidth: Dp = 1.dp,
     val isDark: Boolean = false
 ) {
     fun panelAlpha(elevated: Boolean = false): Float {
@@ -51,37 +51,26 @@ data class GlassThemeConfig(
 
     fun highlightBorderBrush(tokens: SwissTokens, customBorderColor: Color? = null): Brush {
         val base = tokens.glassBorder(customBorderColor)
-        val topHighlight = if (customBorderColor != null) {
-            customBorderColor
-        } else if (tokens.isDark) {
-            tokens.glassHighlightBorder.copy(alpha = if (tokens.hasAmbientOrbs) 0.34f else 0.55f)
-        } else {
-            Color.White.copy(alpha = 0.88f)
-        }
-        return Brush.linearGradient(
-            colors = listOf(topHighlight, base)
-        )
+        return Brush.linearGradient(colors = listOf(base, base))
     }
 
     fun frostedFillBrush(tokens: SwissTokens, elevated: Boolean = false): Brush {
         val baseColor = if (elevated) tokens.surface2 else tokens.surface1
-        val topAlpha = (panelAlpha(elevated) + 0.06f).coerceIn(0.46f, 0.97f)
-        val bottomAlpha = panelAlpha(elevated)
-        return Brush.verticalGradient(
-            colors = listOf(
-                baseColor.copy(alpha = topAlpha),
-                baseColor.copy(alpha = bottomAlpha)
-            )
-        )
+        val fillColor = if (tokens.glassBlurEnabled && blurEnabled) {
+            baseColor.copy(alpha = panelAlpha(elevated).coerceIn(0.86f, 1.0f))
+        } else {
+            baseColor
+        }
+        return Brush.verticalGradient(colors = listOf(fillColor, fillColor))
     }
 }
 
 val GlassShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(16.dp)
 )
 
 val GlassLightColorScheme: ColorScheme = lightColorScheme(

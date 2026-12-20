@@ -56,7 +56,7 @@ class OpenAiCompatibleModelProvider(
             }
             if (!isEndpointUrlPermitted(baseUrl)) {
                 return@withContext ModelResponse.ErrorResponse(
-                    "Insecure public HTTP URL rejected; use HTTPS (or local http://localhost:3001/v1 for self-hosted FreeLLMAPI).",
+                    "Insecure public HTTP URL rejected; use HTTPS (or a local/LAN http:// endpoint such as http://192.168.0.174:18500/v1).",
                     retryable = false
                 )
             }
@@ -293,7 +293,7 @@ class OpenAiCompatibleModelProvider(
             val cleanBase = normalizeBaseUrl(baseUrl)
             if (!isEndpointUrlPermitted(cleanBase)) {
                 return@withContext Result.failure(
-                    IllegalArgumentException("HTTPS URL (or local self-hosted FreeLLMAPI URL) is required.")
+                    IllegalArgumentException("HTTPS URL (or a local/LAN self-hosted endpoint) is required.")
                 )
             }
             val cleanKey = apiKey.trim()

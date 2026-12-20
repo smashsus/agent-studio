@@ -546,7 +546,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val cleanBase = OpenAiCompatibleModelProvider.normalizeBaseUrl(baseUrl)
             val cleanModel = selectedModelId.trim().ifEmpty { settings.value.modelId.trim() }
             if (!OpenAiCompatibleModelProvider.isEndpointUrlPermitted(cleanBase)) {
-                _snackbarMessage.value = "Use an HTTPS URL (or local http://localhost:3001/v1 for FreeLLMAPI)."
+                _snackbarMessage.value = "Use an HTTPS URL (or a local/LAN http:// endpoint for FreeLLMAPI)."
                 return@launch
             }
             if (cleanModel.isEmpty() && customModelIds.isEmpty()) {

@@ -839,7 +839,7 @@ fun ProviderEditorDialog(
                 Fluent2TextField(
                     value = baseUrlInput,
                     onValueChange = { baseUrlInput = it },
-                    label = "Base URL (HTTPS or http://localhost:3001/v1)",
+                    label = "Base URL (HTTPS or local/LAN http://host:port/v1)",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

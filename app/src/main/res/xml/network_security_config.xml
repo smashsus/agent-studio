@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <!-- Allow self-hosted local FreeLLMAPI / OpenAI-compatible gateways on loopback & emulator host -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">localhost</domain>
-        <domain includeSubdomains="true">127.0.0.1</domain>
-        <domain includeSubdomains="true">10.0.2.2</domain>
-        <domain includeSubdomains="true">host.docker.internal</domain>
-    </domain-config>
+    <!--
+        Android network security config cannot express an IP range such as 192.168.0.0/16.
+        Agent Studio's provider, MCP, and other endpoint validators still reject public
+        cleartext URLs and only allow explicitly local/LAN development hosts. This transport
+        setting lets those validated endpoints reach self-hosted services on a real LAN.
+    -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

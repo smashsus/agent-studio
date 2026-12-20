@@ -176,7 +176,7 @@ class AuthManager(
         }
         if (!com.example.model.OpenAiCompatibleModelProvider.isEndpointUrlPermitted(cleanBase)) {
             _authState.value = AuthState.AuthenticationFailed(
-                "Use an HTTPS endpoint (or local http://localhost:3001/v1 for self-hosted FreeLLMAPI).",
+                "Use an HTTPS endpoint (or a local/LAN http:// endpoint for a self-hosted gateway).",
                 mode
             )
             return@withContext Result.failure(IllegalArgumentException("HTTPS or local endpoint required"))

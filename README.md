@@ -94,7 +94,7 @@ Agent Studio supports multiple saved API profiles plus an embedded WebView sessi
 
 - **Add a Provider Profile:** Open **Drawer > AI Providers & Web Auth** (or **Settings > AI Providers & Web Auth**), tap **+**, choose a preset or enter a custom **Name**, **Base URL**, **Model ID**, and **API Key**.
 - **Switch Active Model Quickly:** In **Chats**, tap the model pill in the top bar (for example `Pick Model` or your active model ID) to open the **Model Selector Sheet**, switch saved providers, fetch live `/models` lists, or select a specific model ID.
-- **Local Gateways (FreeLLMAPI / Self-Hosted):** Local HTTP endpoints on `http://localhost`, `http://127.0.0.1`, `http://10.0.2.2`, and `192.168.*` are permitted alongside HTTPS endpoints.
+- **Local Gateways (FreeLLMAPI / Self-Hosted):** HTTPS is recommended. For a gateway on the same phone, emulator, or Wi-Fi network, HTTP endpoints on `localhost`, `127.0.0.1`, `10.0.2.2`, `host.docker.internal`, `192.168.*`, `10.*`, `172.16.*`–`172.31.*`, and `.local` are supported. Example: `http://192.168.0.174:18500/v1`. The gateway should be protected by your LAN and should not be exposed to the public internet.
 - **Embedded Web Session Bridge:** In **Providers & Endpoints**, switch mode to **Web Session** and open the embedded portal URL to sign in via WebView when using a web-only portal instead of a direct API key.
 
 ### 2. Raw Chat Mode vs. Agent Tools Mode
@@ -267,7 +267,7 @@ Safety controls are built into the runtime:
 - **Encrypted Credentials:** Provider API keys, GitHub tokens, Obscura tokens, and MCP server tokens are encrypted at rest with **Android Keystore (`AES-GCM`)** and are never exposed in model prompts or tool output.
 - **Sandboxed Shell & Files:** `run_shell` runs under the app's unprivileged Android UID inside its scoped workspace directory, blocking external `/sdcard` or `/system` traversal and dynamic code loading.
 - **Opt-In Accessibility:** UI automation requires explicit user activation in Android Accessibility Settings and excludes password-masked fields.
-- **Transport Guardrails:** External API, Obscura, and MCP connections require HTTPS/WSS, permitting plaintext `http://` or `ws://` only for explicit local/LAN development hosts (`localhost`, `127.0.0.1`, `10.0.2.2`, `192.168.*`, `.local`).
+- **Transport Guardrails:** External API, Obscura, and MCP connections require HTTPS/WSS, permitting plaintext `http://` or `ws://` only for explicit local/LAN development hosts (`localhost`, `127.0.0.1`, `10.0.2.2`, `host.docker.internal`, `192.168.*`, private `10.*` and `172.16.*`–`172.31.*`, `.local`). Android cannot represent the whole LAN range in its XML policy, so the app transport permits cleartext and these endpoint validators enforce the host allowlist.
 - **Least-Privilege Media & Storage:** Document and skill import/export uses Android's Storage Access Framework, and OCR image selection uses the zero-permission Android Photo Picker.
 
 > **Best Practice:** Autonomous agents can modify workspace files, call external MCP tools, and push GitHub changes when enabled. Start with **Balanced** or **Strict** autonomy and review staged context when testing new models or MCP servers.

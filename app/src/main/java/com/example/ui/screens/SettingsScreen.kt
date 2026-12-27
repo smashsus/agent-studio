@@ -168,14 +168,45 @@ fun SettingsScreen(
                 SwissSurfaceCard(padding = PaddingValues(0.dp)) {
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.SlidersHorizontal,
+                        title = "Plan Mode (read-only)",
+                        description = "Investigate and write an implementation plan without touching files or shell",
+                        currentValue = when {
+                            settings.rawChatMode -> "Raw Chat active"
+                            settings.planMode -> "Plan Mode active"
+                            else -> "Build Mode active (full agent loop)"
+                        },
+                        trailing = {
+                            Fluent2Switch(
+                                checked = settings.planMode,
+                                onCheckedChange = { viewModel.setPlanMode(it) },
+                                modifier = Modifier.testTag("settings_plan_mode_switch")
+                            )
+                        }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.SlidersHorizontal,
                         title = "Raw Chat Mode",
                         description = "Clean chat without automatic memory, skill, or tool injection",
-                        currentValue = if (settings.rawChatMode) "Raw Chat active" else "Agent Tools active",
+                        currentValue = if (settings.rawChatMode) "Raw Chat active" else "Not active",
                         trailing = {
                             Fluent2Switch(
                                 checked = settings.rawChatMode,
                                 onCheckedChange = { viewModel.setRawChatMode(it) },
                                 modifier = Modifier.testTag("settings_raw_chat_switch")
+                            )
+                        }
+                    )
+                    SwissDivider()
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.Folder,
+                        title = "Context Compaction",
+                        description = "Automatically summarize older turns in long agent runs to stay inside the context window",
+                        currentValue = if (settings.contextCompactionEnabled) "Enabled" else "Off",
+                        trailing = {
+                            Fluent2Switch(
+                                checked = settings.contextCompactionEnabled,
+                                onCheckedChange = { viewModel.setContextCompaction(it) }
                             )
                         }
                     )
@@ -318,7 +349,7 @@ fun SettingsScreen(
                         Fluent2Slider(
                             value = glassTranslucencySlider,
                             onValueChange = { glassTranslucencySlider = it },
-                            valueRange = 0.55f..0.95f,
+                            valueRange = 0.10f..0.90f,
                             onValueChangeFinished = {
                                 viewModel.setGlassAppearance(settings.glassBlurEnabled, glassTranslucencySlider)
                             }
@@ -524,14 +555,18 @@ fun SettingsScreen(
                 SwissSurfaceCard {
                     SwissSettingRow(
                         icon = PhosphorIcons.Regular.Gauge,
-                        title = "Loop & Retry Bounds",
-                        currentValue = "${maxStepsSlider.roundToInt()} steps, ${retrySlider.roundToInt()} retries, ${timeoutSlider.roundToInt()}s timeout"
+                        title = "Unlimited Agent Loop & Retry Bounds",
+                        currentValue = "${if (maxStepsSlider.roundToInt() == 0) "Unlimited steps" else "${maxStepsSlider.roundToInt()} steps"}, ${retrySlider.roundToInt()} retries, ${timeoutSlider.roundToInt()}s tool timeout"
                     )
-                    Text("Max Steps: ${maxStepsSlider.roundToInt()}", style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
+                    Text(
+                        "Max Steps: ${if (maxStepsSlider.roundToInt() == 0) "Unlimited (runs until done or stopped)" else maxStepsSlider.roundToInt().toString()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.secondaryText
+                    )
                     Fluent2Slider(
                         value = maxStepsSlider,
                         onValueChange = { maxStepsSlider = it },
-                        valueRange = 2f..25f,
+                        valueRange = 0f..100f,
                         onValueChangeFinished = {
                             viewModel.setExecutionLimits(retrySlider.roundToInt(), timeoutSlider.roundToInt(), maxStepsSlider.roundToInt())
                         }
@@ -540,16 +575,16 @@ fun SettingsScreen(
                     Fluent2Slider(
                         value = retrySlider,
                         onValueChange = { retrySlider = it },
-                        valueRange = 0f..5f,
+                        valueRange = 0f..10f,
                         onValueChangeFinished = {
                             viewModel.setExecutionLimits(retrySlider.roundToInt(), timeoutSlider.roundToInt(), maxStepsSlider.roundToInt())
                         }
                     )
-                    Text("Timeout: ${timeoutSlider.roundToInt()}s", style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
+                    Text("Tool Timeout: ${timeoutSlider.roundToInt()}s", style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
                     Fluent2Slider(
                         value = timeoutSlider,
                         onValueChange = { timeoutSlider = it },
-                        valueRange = 10f..120f,
+                        valueRange = 10f..600f,
                         onValueChangeFinished = {
                             viewModel.setExecutionLimits(retrySlider.roundToInt(), timeoutSlider.roundToInt(), maxStepsSlider.roundToInt())
                         }

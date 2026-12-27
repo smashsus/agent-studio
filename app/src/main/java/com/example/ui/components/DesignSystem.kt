@@ -1,6 +1,15 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import com.example.ui.theme.liquidGlassSurface
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -71,14 +80,51 @@ import dev.chrisbanes.haze.HazeState
 @Composable
 fun GlassAmbientBackdrop(
     modifier: Modifier = Modifier,
-    showAmbientOrbs: Boolean = false,
+    showAmbientOrbs: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    Box(
-        modifier = modifier.background(tokens.background),
-        content = content
+    val transition = rememberInfiniteTransition(label = "ambient_glass")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(18000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ambient_drift"
     )
+    Box(modifier = modifier.background(tokens.background)) {
+        if (showAmbientOrbs) {
+            // Two slow, heavily blurred colour fields: the page behind the glass
+            // needs something to refract, like Square's artwork-tinted ground.
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val orb1 = Offset(w * (0.18f + 0.12f * drift), h * (0.10f + 0.08f * drift))
+                val orb2 = Offset(w * (0.88f - 0.16f * drift), h * (0.42f + 0.10f * drift))
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(tokens.glassOrbPrimary, Color.Transparent),
+                        center = orb1,
+                        radius = w * 0.75f
+                    ),
+                    center = orb1,
+                    radius = w * 0.75f
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(tokens.glassOrbSecondary, Color.Transparent),
+                        center = orb2,
+                        radius = w * 0.85f
+                    ),
+                    center = orb2,
+                    radius = w * 0.85f
+                )
+            }
+        }
+        content()
+    }
 }
 
 @Composable
@@ -204,17 +250,15 @@ fun SwissSurfaceCard(
     padding: PaddingValues = PaddingValues(SwissGeometry.cardPadding),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val tokens = LocalSwissTokens.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = if (useSurface2) tokens.surface2 else tokens.surface1,
-        shape = GlassShapes.large,
-        border = BorderStroke(
-            width = SwissGeometry.borderWidth,
-            color = borderColor ?: tokens.border
-        ),
-        tonalElevation = 0.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 2.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                Modifier.liquidGlassSurface(
+                    shape = RoundedCornerShape(24.dp),
+                    highlightAlpha = if (useSurface2) 0.60f else 0.45f
+                )
+            )
     ) {
         Column(
             modifier = Modifier.padding(padding),
@@ -301,15 +345,12 @@ fun SwissSearchField(
         animationSpec = tween(SwissMotion.fadeDurationMs),
         label = "fluent_search_thickness"
     )
-    val shape = RoundedCornerShape(SwissGeometry.radiusStandard)
-    Surface(
+    val shape = RoundedCornerShape(18.dp)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 46.dp)
-            .clip(shape),
-        color = tokens.surface2,
-        shape = shape,
-        border = BorderStroke(SwissGeometry.borderWidth, tokens.border)
+            .defaultMinSize(minHeight = 48.dp)
+            .liquidGlassSurface(shape = shape, highlightAlpha = 0.45f)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -442,7 +483,7 @@ fun SwissPrimaryButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
+        shape = RoundedCornerShape(GlassShapes.medium.let { 16.dp }),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = tokens.primaryAccent,
@@ -476,13 +517,13 @@ fun SwissOutlinedButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(SwissGeometry.radiusStandard),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
-            width = SwissGeometry.borderWidth,
-            color = tint?.copy(alpha = 0.45f) ?: tokens.border
+            width = 1.dp,
+            color = tint?.copy(alpha = 0.42f) ?: if (tokens.isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.85f)
         ),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = tokens.surface1,
+            containerColor = if (tokens.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.50f),
             contentColor = contentColor
         ),
         modifier = modifier.defaultMinSize(minHeight = 44.dp)

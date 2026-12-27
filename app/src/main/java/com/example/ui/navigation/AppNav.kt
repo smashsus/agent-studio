@@ -97,6 +97,7 @@ import com.example.ui.theme.LocalSwissTokens
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
 import com.example.ui.theme.glassChromeBlur
+import com.example.ui.theme.liquidGlassSurface
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -580,73 +581,58 @@ private fun GlassBottomNavigationBar(
     onSelect: (Any) -> Unit
 ) {
     val tokens = LocalSwissTokens.current
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChromeBlur(hazeState = hazeState, useSurface2 = false)
             .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
-        SwissDivider()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(SwissGeometry.bottomNavHeight)
-                .padding(horizontal = 8.dp),
+                .height(64.dp)
+                .liquidGlassSurface(shape = RoundedCornerShape(32.dp), highlightAlpha = 0.65f)
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             topLevelDestinations.forEach { dest ->
                 val selected = currentDestination?.hasRoute(dest.route::class) == true
-                val iconTint by animateColorAsState(
+                val capsuleColor by animateColorAsState(
+                    targetValue = if (selected) tokens.primaryAccent.copy(alpha = if (tokens.isDark) 0.30f else 0.20f) else Color.Transparent,
+                    animationSpec = tween(SwissMotion.expandDurationMs, easing = SwissMotion.standardEasing),
+                    label = "liquid_tab_bg_${dest.label}"
+                )
+                val tint by animateColorAsState(
                     targetValue = if (selected) tokens.primaryAccent else tokens.secondaryText,
                     animationSpec = tween(SwissMotion.fadeDurationMs),
-                    label = "fluent_tab_tint_${dest.label}"
+                    label = "liquid_tab_tint_${dest.label}"
                 )
-                val indicatorColor by animateColorAsState(
-                    targetValue = if (selected) tokens.primaryAccent else Color.Transparent,
-                    animationSpec = tween(SwissMotion.fadeDurationMs),
-                    label = "fluent_tab_bar_${dest.label}"
-                )
-                val labelColor = if (selected) tokens.primaryAccent else tokens.secondaryText
-
-                Box(
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = SwissGeometry.minTouchTarget)
-                        .clip(RoundedCornerShape(SwissGeometry.radiusStandard))
+                        .defaultMinSize(minHeight = 52.dp)
+                        .padding(horizontal = 2.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(capsuleColor)
                         .clickable { onSelect(dest.route) }
                         .testTag(dest.testTag)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 2.dp)
-                            .width(24.dp)
-                            .height(2.5.dp)
-                            .clip(CircleShape)
-                            .background(indicatorColor)
+                    Icon(
+                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                        contentDescription = dest.label,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
                     )
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = dest.label,
-                            tint = iconTint,
-                            modifier = Modifier.size(21.dp)
-                        )
-                        Spacer(Modifier.height(3.dp))
+                    if (selected) {
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = dest.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            color = labelColor,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = tint,
                             maxLines = 1
                         )
                     }

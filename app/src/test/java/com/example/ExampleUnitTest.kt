@@ -287,7 +287,10 @@ class ExampleUnitTest {
     @Test
     fun glassThemeAndRawChatDefaults_areConfiguredProperly() {
         val defaults = AgentSettings()
-        assertTrue(defaults.rawChatMode)
+        assertTrue(!defaults.rawChatMode)
+        assertTrue(!defaults.planMode)
+        assertTrue(defaults.contextCompactionEnabled)
+        assertEquals(0, defaults.maxSteps)
         assertTrue(!defaults.contextMateEnabled)
         assertTrue(!defaults.longTermMemoryEnabled)
         assertTrue(!defaults.localContextAutoRetrieve)

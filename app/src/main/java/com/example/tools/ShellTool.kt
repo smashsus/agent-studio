@@ -32,7 +32,7 @@ class RunShellTool(
         parameters = listOf(
             ToolParameter("command", "string", "Shell command to run inside Agent Studio."),
             ToolParameter("working_dir", "string", "Optional subfolder inside Agent Studio (e.g. 'code', 'notes', 'reports', 'downloads', 'archives').", required = false),
-            ToolParameter("timeout_seconds", "integer", "Timeout in seconds (1..30, default 15).", required = false)
+            ToolParameter("timeout_seconds", "integer", "Timeout in seconds (1..600, default 30).", required = false)
         )
     )
 
@@ -416,10 +416,10 @@ class RunShellTool(
     }.trimEnd()
 
     companion object {
-        private const val MAX_COMMAND_LENGTH = 16_000
-        private const val MAX_OUTPUT_CHARS = 16_000
-        private const val DEFAULT_TIMEOUT_SEC = 15
-        private const val MAX_TIMEOUT_SEC = 30
+        private const val MAX_COMMAND_LENGTH = 64_000
+        private const val MAX_OUTPUT_CHARS = 64_000
+        private const val DEFAULT_TIMEOUT_SEC = 30
+        private const val MAX_TIMEOUT_SEC = 600
 
         private val blockedPatterns = listOf(
             Regex("""shared_prefs""", RegexOption.IGNORE_CASE),

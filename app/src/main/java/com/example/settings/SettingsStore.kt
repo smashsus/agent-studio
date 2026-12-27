@@ -53,8 +53,9 @@ data class AgentSettings(
     val modelId: String = "",
     val customBaseUrl: String = "",
     val retryLimit: Int = 2,
-    val timeoutSeconds: Int = 30,
-    val maxSteps: Int = 10,
+    val timeoutSeconds: Int = 120,
+    /** 0 means unlimited: the agent loop runs until the model finishes or the user stops it. */
+    val maxSteps: Int = 0,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val restrictNetworkDomains: Boolean = false,
     val allowedDomainsCsv: String = "duckduckgo.com,en.wikipedia.org,github.com,arxiv.org",
@@ -64,8 +65,10 @@ data class AgentSettings(
     val contextMateChatCount: Int = 10,
     val accessibilityUserConsent: Boolean = false,
     val disabledTools: Set<String> = emptySet(),
-    // Raw Chat & Expansion Settings
-    val rawChatMode: Boolean = true,
+    // OpenCode-style modes: Raw Chat (no tools), Plan (read-only), Build (full agent loop)
+    val rawChatMode: Boolean = false,
+    val planMode: Boolean = false,
+    val contextCompactionEnabled: Boolean = true,
     val localContextAutoRetrieve: Boolean = false,
     val localContextTokenBudget: Int = 1200,
     val localContextMaxDocs: Int = 5,
@@ -99,6 +102,8 @@ class SettingsStore(private val context: Context) {
         val DISABLED_TOOLS = stringSetPreferencesKey("disabled_tools")
 
         val RAW_CHAT_MODE = booleanPreferencesKey("raw_chat_mode")
+        val PLAN_MODE = booleanPreferencesKey("plan_mode")
+        val CONTEXT_COMPACTION = booleanPreferencesKey("context_compaction")
         val LOCAL_CONTEXT_AUTO_RETRIEVE = booleanPreferencesKey("local_context_auto_retrieve")
         val LOCAL_CONTEXT_TOKEN_BUDGET = intPreferencesKey("local_context_token_budget")
         val LOCAL_CONTEXT_MAX_DOCS = intPreferencesKey("local_context_max_docs")
@@ -121,9 +126,9 @@ class SettingsStore(private val context: Context) {
             autonomyLevel = autonomy,
             modelId = prefs[Keys.MODEL_ID].orEmpty(),
             customBaseUrl = prefs[Keys.CUSTOM_BASE_URL].orEmpty(),
-            retryLimit = (prefs[Keys.RETRY_LIMIT] ?: 2).coerceIn(0, 5),
-            timeoutSeconds = (prefs[Keys.TIMEOUT_SECONDS] ?: 30).coerceIn(10, 120),
-            maxSteps = (prefs[Keys.MAX_STEPS] ?: 10).coerceIn(2, 25),
+            retryLimit = (prefs[Keys.RETRY_LIMIT] ?: 2).coerceIn(0, 10),
+            timeoutSeconds = (prefs[Keys.TIMEOUT_SECONDS] ?: 120).coerceIn(10, 3600),
+            maxSteps = (prefs[Keys.MAX_STEPS] ?: 0).coerceIn(0, 1000),
             themeMode = theme,
             restrictNetworkDomains = prefs[Keys.RESTRICT_DOMAINS] ?: false,
             allowedDomainsCsv = prefs[Keys.ALLOWED_DOMAINS]
@@ -134,13 +139,15 @@ class SettingsStore(private val context: Context) {
             contextMateChatCount = (prefs[Keys.CONTEXT_MATE_CHAT_COUNT] ?: 10).coerceIn(10, 25),
             accessibilityUserConsent = prefs[Keys.ACCESSIBILITY_CONSENT] ?: false,
             disabledTools = prefs[Keys.DISABLED_TOOLS] ?: emptySet(),
-            rawChatMode = prefs[Keys.RAW_CHAT_MODE] ?: true,
+            rawChatMode = prefs[Keys.RAW_CHAT_MODE] ?: false,
+            planMode = prefs[Keys.PLAN_MODE] ?: false,
+            contextCompactionEnabled = prefs[Keys.CONTEXT_COMPACTION] ?: true,
             localContextAutoRetrieve = prefs[Keys.LOCAL_CONTEXT_AUTO_RETRIEVE] ?: false,
             localContextTokenBudget = (prefs[Keys.LOCAL_CONTEXT_TOKEN_BUDGET] ?: 1200).coerceIn(200, 8000),
             localContextMaxDocs = (prefs[Keys.LOCAL_CONTEXT_MAX_DOCS] ?: 5).coerceIn(1, 15),
             skillsAutoMatch = prefs[Keys.SKILLS_AUTO_MATCH] ?: false,
             glassBlurEnabled = prefs[Keys.GLASS_BLUR_ENABLED] ?: true,
-            glassTranslucency = (prefs[Keys.GLASS_TRANSLUCENCY] ?: 0.78f).coerceIn(0.45f, 0.96f),
+            glassTranslucency = (prefs[Keys.GLASS_TRANSLUCENCY] ?: 0.55f).coerceIn(0.08f, 1f),
             githubDirectAgentAccess = prefs[Keys.GITHUB_DIRECT_AGENT_ACCESS] ?: true,
             obscuraMode = prefs[Keys.OBSCURA_MODE]
                 ?.let { runCatching { ObscuraMode.valueOf(it) }.getOrNull() }
@@ -164,9 +171,9 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setExecutionLimits(retryLimit: Int, timeoutSeconds: Int, maxSteps: Int) {
         context.agentSettingsDataStore.edit {
-            it[Keys.RETRY_LIMIT] = retryLimit.coerceIn(0, 5)
-            it[Keys.TIMEOUT_SECONDS] = timeoutSeconds.coerceIn(10, 120)
-            it[Keys.MAX_STEPS] = maxSteps.coerceIn(2, 25)
+            it[Keys.RETRY_LIMIT] = retryLimit.coerceIn(0, 10)
+            it[Keys.TIMEOUT_SECONDS] = timeoutSeconds.coerceIn(10, 3600)
+            it[Keys.MAX_STEPS] = maxSteps.coerceIn(0, 1000)
         }
     }
 
@@ -208,7 +215,21 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setRawChatMode(enabled: Boolean) {
-        context.agentSettingsDataStore.edit { it[Keys.RAW_CHAT_MODE] = enabled }
+        context.agentSettingsDataStore.edit {
+            it[Keys.RAW_CHAT_MODE] = enabled
+            if (enabled) it[Keys.PLAN_MODE] = false
+        }
+    }
+
+    suspend fun setPlanMode(enabled: Boolean) {
+        context.agentSettingsDataStore.edit {
+            it[Keys.PLAN_MODE] = enabled
+            if (enabled) it[Keys.RAW_CHAT_MODE] = false
+        }
+    }
+
+    suspend fun setContextCompaction(enabled: Boolean) {
+        context.agentSettingsDataStore.edit { it[Keys.CONTEXT_COMPACTION] = enabled }
     }
 
     suspend fun setLocalContextPreferences(
@@ -230,7 +251,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setGlassAppearance(blurEnabled: Boolean, translucency: Float) {
         context.agentSettingsDataStore.edit {
             it[Keys.GLASS_BLUR_ENABLED] = blurEnabled
-            it[Keys.GLASS_TRANSLUCENCY] = translucency.coerceIn(0.45f, 0.96f)
+            it[Keys.GLASS_TRANSLUCENCY] = translucency.coerceIn(0.08f, 1f)
         }
     }
 

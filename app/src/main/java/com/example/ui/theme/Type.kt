@@ -22,81 +22,38 @@ val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal)
 )
 
-// Fluent 2 Android Type Ramp (Display, Title 1/2/3, Subtitle 1/2, Body 1/2, Caption 1/2)
+private fun inter(
+    size: Int,
+    lineHeight: Int,
+    weight: FontWeight,
+    tracking: Double = 0.0
+) = TextStyle(
+    fontFamily = InterFamily,
+    fontWeight = weight,
+    fontSynthesis = FontSynthesis.All,
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
+    letterSpacing = tracking.sp
+)
+
+/**
+ * Square-style editorial ramp: a tight, large display face against small
+ * wide-tracked labels. Inter throughout, with JetBrains Mono for metadata.
+ */
 val SwissTypography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.25).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.15).sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = (-0.1).sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 18.sp,
-        lineHeight = 24.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 16.sp,
-        lineHeight = 22.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Normal,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Normal,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Normal,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
+    displayLarge = inter(34, 38, FontWeight.Bold, -1.2),
+    displayMedium = inter(30, 34, FontWeight.Bold, -0.9),
+    displaySmall = inter(28, 32, FontWeight.Bold, -0.8),
+    headlineLarge = inter(27, 31, FontWeight.Bold, -0.8),
+    headlineMedium = inter(23, 28, FontWeight.SemiBold, -0.5),
+    headlineSmall = inter(21, 26, FontWeight.SemiBold, -0.4),
+    titleLarge = inter(19, 24, FontWeight.SemiBold, -0.3),
+    titleMedium = inter(16, 22, FontWeight.Medium, -0.15),
+    titleSmall = inter(14, 20, FontWeight.Medium, -0.1),
+    bodyLarge = inter(15, 22, FontWeight.Normal),
+    bodyMedium = inter(14, 20, FontWeight.Normal),
+    bodySmall = inter(13, 18, FontWeight.Normal),
+    labelLarge = inter(11, 15, FontWeight.SemiBold, 1.1),
     labelMedium = TextStyle(
         fontFamily = JetBrainsMonoFamily,
         fontWeight = FontWeight.Normal,
@@ -104,11 +61,5 @@ val SwissTypography = Typography(
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),
-    labelSmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Medium,
-        fontSynthesis = FontSynthesis.All,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
-    )
+    labelSmall = inter(12, 15, FontWeight.Medium, 0.2)
 )

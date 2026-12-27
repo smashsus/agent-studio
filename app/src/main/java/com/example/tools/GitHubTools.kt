@@ -173,7 +173,7 @@ class GitHubPullRepoTool(
             ToolParameter("repository", "string", "Full repo slug 'owner/repo'."),
             ToolParameter("branch", "string", "Branch name (defaults to repo default branch).", required = false),
             ToolParameter("subpath", "string", "Optional subfolder filter (e.g. 'src/main').", required = false),
-            ToolParameter("max_files", "integer", "Max files to pull in one pass (default 25, max 60).", required = false)
+            ToolParameter("max_files", "integer", "Max files to pull in one pass (default 25, max 1000).", required = false)
         )
     )
 
@@ -184,7 +184,7 @@ class GitHubPullRepoTool(
             apiClient, owner, repo, args["branch"]?.jsonPrimitive?.contentOrNull
         )
         val subpath = args["subpath"]?.jsonPrimitive?.contentOrNull?.trim()?.trim('/').orEmpty()
-        val maxFiles = (args["max_files"]?.jsonPrimitive?.intOrNull ?: 25).coerceIn(1, 60)
+        val maxFiles = (args["max_files"]?.jsonPrimitive?.intOrNull ?: 25).coerceIn(1, 1000)
 
         val tree = apiClient.fetchRepoTree(owner, repo, branch).getOrElse { err ->
             return ToolResult(false, "", error = err.message ?: "Failed to fetch repository tree.")
@@ -235,7 +235,7 @@ class GitHubPullRepoTool(
     }
 
     companion object {
-        private const val MAX_PULL_FILE_BYTES = 250_000L
+        private const val MAX_PULL_FILE_BYTES = 2_000_000L
         private val BINARY_EXTENSIONS = setOf(
             "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "svgz",
             "jar", "dex", "so", "aar", "apk", "aab", "zip", "tar", "gz",

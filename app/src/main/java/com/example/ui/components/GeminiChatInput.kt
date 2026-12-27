@@ -63,6 +63,7 @@ import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
 import com.example.ui.theme.SwissOpacity
 import com.example.ui.theme.glassChromeBlur
+import com.example.ui.theme.liquidGlassSurface
 import dev.chrisbanes.haze.HazeState
 
 @Composable
@@ -104,16 +105,11 @@ fun GeminiChatInputArea(
         .padding(horizontal = SwissGeometry.screenPadding, vertical = 8.dp)
 
     Column(modifier = containerModifier) {
-        val composerShape = RoundedCornerShape(SwissGeometry.radiusComposer)
-        Surface(
-            color = tokens.surface1,
-            shape = composerShape,
-            border = BorderStroke(if (isFocused) 1.5.dp else SwissGeometry.borderWidth, borderColor),
-            tonalElevation = 0.dp,
-            shadowElevation = if (tokens.isDark) 0.dp else 4.dp,
+        val composerShape = RoundedCornerShape(28.dp)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(composerShape)
+                .liquidGlassSurface(shape = composerShape, highlightAlpha = 0.65f)
         ) {
             Column(
                 modifier = Modifier

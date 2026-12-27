@@ -32,8 +32,8 @@ class RunJavaScriptTool(private val context: Context) : AgentTool {
     override suspend fun execute(args: JsonObject, settings: AgentSettings): ToolResult {
         val code = args["code"]?.jsonPrimitive?.contentOrNull?.trim()
             ?: return ToolResult(false, "", error = "Missing JavaScript code.")
-        if (code.length > 30_000) {
-            return ToolResult(false, "", error = "JavaScript payload exceeds 30KB sandbox limit.")
+        if (code.length > 512_000) {
+            return ToolResult(false, "", error = "JavaScript payload exceeds 512KB sandbox limit.")
         }
 
         return withContext(Dispatchers.Main) {

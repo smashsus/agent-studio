@@ -25,7 +25,7 @@ class WebSearchTool(
         riskLevel = ToolRiskLevel.SAFE,
         parameters = listOf(
             ToolParameter("query", "string", "Search query keywords."),
-            ToolParameter("max_results", "integer", "Number of results (1-8).", required = false)
+            ToolParameter("max_results", "integer", "Number of results (1-50).", required = false)
         )
     )
 
@@ -33,7 +33,7 @@ class WebSearchTool(
         withContext(Dispatchers.IO) {
             val query = args["query"]?.jsonPrimitive?.contentOrNull?.trim()
                 ?: return@withContext ToolResult(false, "", error = "Missing query argument.")
-            val maxResults = args["max_results"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()?.coerceIn(1, 8) ?: 5
+            val maxResults = args["max_results"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()?.coerceIn(1, 50) ?: 8
 
             val encoded = URLEncoder.encode(query, "UTF-8")
             val ddgUrl = "https://html.duckduckgo.com/html/?q=$encoded"

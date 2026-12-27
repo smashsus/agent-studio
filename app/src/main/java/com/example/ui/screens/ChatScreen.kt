@@ -76,6 +76,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.Circle
+import com.adamglin.phosphoricons.regular.CircleNotch
+import com.adamglin.phosphoricons.fill.CheckCircle
 import com.adamglin.phosphoricons.fill.PushPin
 import com.adamglin.phosphoricons.regular.ArrowDown
 import com.adamglin.phosphoricons.regular.ArrowLeft
@@ -107,6 +110,7 @@ import com.example.ui.components.UserMessageBubble
 import com.example.ui.components.WebBridgePanel
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSwissTokens
+import com.example.ui.theme.liquidGlassSurface
 import com.example.ui.theme.SwissGeometry
 import com.example.ui.theme.SwissMotion
 import com.example.ui.theme.glassChromeBlur
@@ -130,6 +134,7 @@ fun ChatScreen(
     val activeId by viewModel.activeConversationId.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val executionState by viewModel.executionState.collectAsStateWithLifecycle()
+    val todos by viewModel.todos.collectAsStateWithLifecycle()
     val preferredMode by viewModel.preferredMode.collectAsStateWithLifecycle()
     val toolDefinitions by viewModel.toolDefinitions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -429,6 +434,7 @@ fun ChatScreen(
                 runtimeLabel = runtimeLabel,
                 modelMissing = preferredMode != ProviderMode.WEB_SESSION && effectiveModelId.isBlank(),
                 rawChatMode = settings.rawChatMode,
+                planMode = settings.planMode,
                 stagedContextCount = stagedContextCount,
                 swarmEnabled = swarmConfig.enabled,
                 swarmAgentCount = swarmConfig.members.size,
@@ -437,7 +443,20 @@ fun ChatScreen(
                 contextMateTargetCount = settings.contextMateChatCount,
                 hazeState = chatHazeState,
                 onBack = onBack,
-                onToggleRawChatMode = { viewModel.setRawChatMode(!settings.rawChatMode) },
+                onToggleRawChatMode = {
+                    // OpenCode-style cycle: Build -> Plan -> Chat -> Build
+                    when {
+                        settings.planMode -> {
+                            viewModel.setPlanMode(false)
+                            viewModel.setRawChatMode(true)
+                        }
+                        settings.rawChatMode -> {
+                            viewModel.setRawChatMode(false)
+                            viewModel.setPlanMode(false)
+                        }
+                        else -> viewModel.setPlanMode(true)
+                    }
+                },
                 onOpenLocalContextWindow = {
                     val currentDraft = draftHolder.text
                     if (currentDraft.isNotBlank() && settings.localContextAutoRetrieve) {
@@ -507,6 +526,18 @@ fun ChatScreen(
                     )
                 }
             }
+
+            AnimatedVisibility(
+                visible = todos.isNotEmpty(),
+                enter = fadeIn(tween(SwissMotion.fadeDurationMs)) + expandVertically(tween(SwissMotion.expandDurationMs)),
+                exit = fadeOut(tween(SwissMotion.fadeDurationMs)) + shrinkVertically(tween(SwissMotion.expandDurationMs))
+            ) {
+                TodoChecklistPanel(
+                    todos = todos,
+                    onClear = { viewModel.clearTodos() },
+                    modifier = Modifier.padding(horizontal = SwissGeometry.screenPadding, vertical = 6.dp)
+                )
+            }
         }
 
         // Isolated Frosted Glass Material 3 Input Area (typing here does not recompose ChatScreen or LazyColumn)
@@ -517,8 +548,9 @@ fun ChatScreen(
             placeholder = when {
                 preferredMode == ProviderMode.WEB_SESSION -> "Message Web Session..."
                 settings.rawChatMode -> "Message ${effectiveModelId.ifBlank { "Model" }} (Raw Chat)..."
+                settings.planMode -> "Plan a change (read-only investigation)..."
                 swarmConfig.enabled -> "Ask ${swarmConfig.members.size}-agent Swarm..."
-                else -> "Ask ${effectiveModelId.ifBlank { activeAgent?.name ?: "Agent" }}..."
+                else -> "Ask ${effectiveModelId.ifBlank { activeAgent?.name ?: "Agent" }} to build..."
             },
             isRunning = executionState.isRunning,
             pendingAttachment = pendingAttachment,
@@ -674,6 +706,7 @@ private fun ChatTopBar(
     runtimeLabel: String,
     modelMissing: Boolean,
     rawChatMode: Boolean,
+    planMode: Boolean,
     stagedContextCount: Int,
     swarmEnabled: Boolean,
     swarmAgentCount: Int,
@@ -788,7 +821,11 @@ private fun ChatTopBar(
                                 .testTag("chat_raw_mode_toggle")
                         ) {
                             Text(
-                                text = if (rawChatMode) "Raw Chat" else "Agent Tools",
+                                text = when {
+                                    rawChatMode -> "Raw Chat"
+                                    planMode -> "Plan Mode"
+                                    else -> "Build Mode"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.primaryAccent,
@@ -1178,4 +1215,78 @@ private fun IsolatedChatComposer(
         hazeState = hazeState,
         modifier = modifier
     )
+}
+
+
+@Composable
+private fun TodoChecklistPanel(
+    todos: List<com.example.agent.TodoItem>,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalSwissTokens.current
+    val done = todos.count { it.status == com.example.agent.TodoStatus.COMPLETED }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .liquidGlassSurface(shape = RoundedCornerShape(22.dp), highlightAlpha = 0.45f)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "TASKS  $done/${todos.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.primaryAccent
+            )
+            Text(
+                text = "Clear",
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.secondaryText,
+                modifier = Modifier.clickable(onClick = onClear)
+            )
+        }
+        todos.take(8).forEach { item ->
+            val doneItem = item.status == com.example.agent.TodoStatus.COMPLETED
+            val active = item.status == com.example.agent.TodoStatus.IN_PROGRESS
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = when {
+                        doneItem -> PhosphorIcons.Fill.CheckCircle
+                        active -> PhosphorIcons.Regular.CircleNotch
+                        else -> PhosphorIcons.Regular.Circle
+                    },
+                    contentDescription = item.status.label,
+                    tint = when {
+                        doneItem -> tokens.success
+                        active -> tokens.primaryAccent
+                        else -> tokens.mutedText
+                    },
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = item.content,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (doneItem) tokens.mutedText else tokens.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (todos.size > 8) {
+            Text(
+                text = "+${todos.size - 8} more",
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.mutedText
+            )
+        }
+    }
 }

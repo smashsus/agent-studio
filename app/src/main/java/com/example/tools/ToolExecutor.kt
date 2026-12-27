@@ -20,7 +20,7 @@ class ToolExecutor(private val registry: ToolRegistry) {
             )
         }
 
-        val timeoutMs = settings.timeoutSeconds.coerceIn(10, 120) * 1000L
+        val timeoutMs = settings.timeoutSeconds.coerceIn(10, 3600) * 1000L
         return withTimeoutOrNull(timeoutMs) {
             runCatching {
                 tool.execute(validated.getOrThrow(), settings)

@@ -27,7 +27,7 @@ A provider-neutral AI agent and chat workspace for Android. Connect any OpenAI-c
 
 ## Overview
 
-Most mobile AI apps stop at a basic chat screen. **Agent Studio** gives you clean **Raw Chat** by default alongside a full **Agent Tools** runtime on Android, letting models plan multi-step work, invoke 31 built-in tools plus external MCP tools, inspect results, and recover from errors.
+Most mobile AI apps stop at a basic chat screen. **Agent Studio** gives you a full **agentic runtime** on Android with **Build** (autonomous, unlimited steps), **Plan** (read-only investigation), and **Raw Chat** modes, plus OpenCode-style workflows: live todo checklists, subagent delegation, automatic context compaction, and AGENTS.md project instructions. Models run multi-step work with 34 built-in tools plus external MCP tools, inspect results, and recover from errors — with no artificial cap on how many steps a mission may take.
 
 You bring your own OpenAI-compatible model endpoint (or embedded web session) and define your privacy, context, and approval boundaries; the app manages encrypted credentials, local Markdown knowledge, modular skills, GitHub workflows, and sandboxed execution.
 
@@ -39,8 +39,8 @@ You bring your own OpenAI-compatible model endpoint (or embedded web session) an
 <tr>
 <td width="50%" valign="top">
 
-### Raw Chat Default and Optional Agent Tools
-New conversations launch in **Raw Chat** mode (zero prior context, no forced system instructions, no tool schemas), while letting you switch to **Agent Tools** or multi-agent **Swarm** execution in one tap.
+### Build / Plan / Chat Modes and Unlimited Agent Work
+New conversations launch in **Build Mode** with an uncapped agent loop: the model works until the task is finished or you tap Stop. **Plan Mode** restricts tools to read-only research and produces an implementation plan first; **Raw Chat** disables tools entirely. Multi-agent **Swarm** supports up to 64 agents.
 
 </td>
 <td width="50%" valign="top">
@@ -97,9 +97,15 @@ Agent Studio supports multiple saved API profiles plus an embedded WebView sessi
 - **Local Gateways (FreeLLMAPI / Self-Hosted):** HTTPS is recommended. For a gateway on the same phone, emulator, or Wi-Fi network, HTTP endpoints on `localhost`, `127.0.0.1`, `10.0.2.2`, `host.docker.internal`, `192.168.*`, `10.*`, `172.16.*`–`172.31.*`, and `.local` are supported. Example: `http://192.168.0.174:18500/v1`. The gateway should be protected by your LAN and should not be exposed to the public internet.
 - **Embedded Web Session Bridge:** In **Providers & Endpoints**, switch mode to **Web Session** and open the embedded portal URL to sign in via WebView when using a web-only portal instead of a direct API key.
 
-### 2. Raw Chat Mode vs. Agent Tools Mode
-- **Raw Chat (Default):** Sends only your prompt (plus any context or GitHub files you explicitly stage) with zero hidden system prompts, no memory injection, and no tool-calling overhead.
-- **Agent Tools Mode:** Tap the **Raw Chat** pill in the chat top bar (or toggle **Settings > Raw Chat Mode**) to switch to **Agent Tools**. This enables multi-step planning, built-in and MCP tools, agent personas, and Swarm orchestration.
+### 2. Build / Plan / Raw Chat Modes (OpenCode-style)
+- **Build Mode (Default):** Full agent loop with no step cap by default (`Max Steps = 0` means unlimited — it runs until the model finishes or you tap Stop). Optional positive values in **Settings > Execution** impose a limit; the tool timeout is configurable up to 3600s and retries up to 10.
+- **Plan Mode:** Tap the mode pill in the chat top bar (Build → Plan → Raw Chat) or toggle **Settings > Plan Mode**. Only read-only tools (file/PDF reading, workspace listing, web search/fetch, GitHub reads, todo list) stay enabled; the model investigates and returns a concrete implementation plan without modifying anything. Switch back to Build to execute it.
+- **Raw Chat:** Sends only your prompt (plus any context or GitHub files you explicitly stage) with zero hidden system prompts, no memory injection, and no tool-calling overhead.
+- **Live Todo Checklist:** In Build and Plan modes the model maintains a task list through `todowrite`/`todoread`. It appears as a glass card above the composer with progress and a Clear action.
+- **Subagent Delegation (`task` tool):** The main agent can hand self-contained subtasks to a fresh subagent context. `explore` subagents are read-only researchers; `general` subagents have the full toolset (minus `task`, so they cannot nest). Only the final report returns to the main thread, keeping the transcript clean.
+- **Context Compaction:** When a long run's working transcript grows past ~18k estimated tokens, older turns are summarized into one dense recap (goal, decisions, files/tools touched, checklist) and the recent tail is kept verbatim. Toggle under **Settings > Context Compaction**.
+- **AGENTS.md Support:** Drop an `AGENTS.md` in the workspace root; its project instructions are loaded into the agent system prompt in Build/Plan modes (and `AGENTS.md` files referenced by skills are unaffected).
+- **Swarm:** Multi-agent orchestration configurable up to 64 members.
 - **Autonomy Policies (Settings > Autonomy Policy):**
   - **Autonomous:** Runs all permitted tools in multi-step loops without pausing.
   - **Balanced:** Auto-runs safe read/search tools and requests approval before file writes, Intents, or UI automation.
@@ -201,7 +207,8 @@ Open **Drawer > Files & Shell Sandbox** (or **Settings > Files & Shell Sandbox**
 ### 12. Glass UI Appearance and Navigation
 - **Navigation Drawer & Adaptive Layout:** Swipe from the left or tap the drawer button to jump between top-level panels (**Chats**, **Workspace**, **GitHub**, **Settings**) and utility screens (**Local Context**, **Skills Library**, **Files & Shell Sandbox**, **Activity & Execution Logs**, **AI Providers & Web Auth**). Screens wider than `700dp` automatically switch to a side `NavigationRail`.
 - **Theme Palettes (`Settings > Glass UI & Appearance`):** Choose between **Follow System**, **Light**, **Dark**, and **Pure Black** (OLED).
-- **Glass Controls:** Toggle **Ambient Glass Blur** (powered by Haze real-time backdrop blur) and adjust the **Surface Translucency** slider (`55%` to `95%`).
+- **Liquid Glass Material (Square engine):** Floating glass tab bar, cards, composer, and dialogs use a vendored Square Liquid Glass engine with real backdrop sampling, refraction, specular rim lighting, and a frosted-film fallback on older devices.
+- **Glass Controls:** Toggle **Ambient Glass Blur** and adjust the **Surface Translucency** slider (`10%` to `90%`). The backdrop renders two slowly drifting lilac/cyan colour fields for the glass to refract.
 
 ### 13. Activity Logs and Token Usage Accounting
 - **Activity Screen (`Drawer > Activity & Execution Logs`):** Inspect active task plans, step statuses, tool timelines, and execution logs across runs.
@@ -211,7 +218,7 @@ Open **Drawer > Files & Shell Sandbox** (or **Settings > Files & Shell Sandbox**
 
 ## Architecture and Internals
 
-### Integrated Tools (31 Built-In + Dynamic MCP Tools)
+### Integrated Tools (34 Built-In + Dynamic MCP Tools)
 
 | Category | Available Tools |
 | :--- | :--- |
@@ -222,16 +229,18 @@ Open **Drawer > Files & Shell Sandbox** (or **Settings > Files & Shell Sandbox**
 | **GitHub** | `github_list_repos`, `github_list_files`, `github_read_file`, `github_pull_repo`, `github_push_commit`, `github_create_branch`, `github_create_pull_request`, `github_repo_activity` |
 | **Android OS** | `open_url`, `open_app`, `share_content`, `clipboard_access`, `create_notification`, `accessibility_interact` |
 | **Productivity and Memory** | `manage_task_list`, `save_memory` |
+| **Agent Workflow** | `todowrite`, `todoread`, `task` (subagent delegation) |
 | **MCP (Dynamic)** | `mcp_read_resource`, plus `mcp__<server>__<tool>` for all synced MCP servers |
 
 *Note: Tool availability depends on Raw Chat vs. Agent Tools mode, active Agent profile allowlists, granted Android permissions, and whether your chosen model supports tool/function calling.*
 
 ### Agent Execution Loop
-1. **Stage Context & Skills:** Injects only user-approved Local Context excerpts, matched/armed `SKILL.md` instructions, attached GitHub files, and optional Context Mate links.
-2. **Plan:** Generates a structured task plan when running in Agent Tools mode.
+1. **Stage Context & Skills:** Injects only user-approved Local Context excerpts, matched/armed `SKILL.md` instructions, workspace `AGENTS.md` project instructions, attached GitHub files, and optional Context Mate links.
+2. **Mode & Plan:** Applies Build or Plan tool policy. In Build mode the model tracks multi-step work with a live todo checklist and can delegate to subagents through `task`.
 3. **Act:** Invokes built-in Android tools or connected MCP server tools and captures structured results.
-4. **Evaluate & Recover:** Inspects tool output, handles errors with bounded retries, and updates execution logs.
-5. **Checkpoint or Finish:** Enforces max step/timeout limits, pauses for human approval when required by policy, or delivers the final Markdown response.
+4. **Compact:** Summarizes older turns automatically when the transcript nears the context budget, preserving goals, decisions and tool findings.
+5. **Evaluate & Recover:** Inspects tool output, handles errors with configurable retries, and updates execution logs.
+6. **Checkpoint or Finish:** Pauses for human approval when required by policy, runs uncapped until the model delivers its final response or the user stops it, and enforces an optional step limit only if one is configured.
 
 ### Storage and Memory Layers
 

@@ -6,6 +6,7 @@ import com.example.agent.AgentController
 import com.example.agent.AgentProfileStore
 import com.example.agent.ConversationManager
 import com.example.agent.SwarmConfigStore
+import com.example.agent.SubagentRunner
 import com.example.agent.SwarmOrchestrator
 import com.example.authentication.AuthManager
 import com.example.authentication.KeystoreVault
@@ -30,6 +31,9 @@ import com.example.settings.SettingsStore
 import com.example.settings.TokenUsageStore
 import com.example.skills.SkillManager
 import com.example.tools.AccessibilityTool
+import com.example.tools.TaskTool
+import com.example.tools.TodoReadTool
+import com.example.tools.TodoWriteTool
 import com.example.tools.AnalyzePdfTool
 import com.example.tools.ClipboardTool
 import com.example.tools.CreateFileTool
@@ -102,6 +106,9 @@ class AppContainer(context: Context) {
     val obscuraFetchEngine = ObscuraFetchEngine(appContext, permissionManager, keystoreVault)
     val mcpClient = McpClient()
 
+    /** Assigned right after the tool executor exists; TaskTool reads it lazily at call time. */
+    lateinit var subagentRunner: SubagentRunner
+
     val toolRegistry = ToolRegistry(
         listOf(
             WebSearchTool(permissionManager),
@@ -126,6 +133,9 @@ class AppContainer(context: Context) {
             NotificationTool(appContext, permissionManager),
             AccessibilityTool(appContext),
             ManageTaskListTool(database),
+            TodoWriteTool(),
+            TodoReadTool(),
+            TaskTool { subagentRunner },
             SaveMemoryTool(memoryManager),
             GitHubListReposTool(gitHubAuthManager, gitHubApiClient),
             GitHubListFilesTool(gitHubAuthManager, gitHubApiClient),
@@ -148,6 +158,21 @@ class AppContainer(context: Context) {
     val toolExecutor = ToolExecutor(toolRegistry)
     private val webBridgeProvider = WebBridgeProvider()
     private val apiProvider = OpenAiCompatibleModelProvider(authManager)
+
+    init {
+        subagentRunner = SubagentRunner(
+            authManager = authManager,
+            providerRegistryStore = providerRegistryStore,
+            agentProfileStore = agentProfileStore,
+            settingsStore = settingsStore,
+            toolRegistry = toolRegistry,
+            toolExecutor = toolExecutor,
+            permissionManager = permissionManager,
+            errorRecoveryManager = errorRecoveryManager,
+            executionMonitor = executionMonitor,
+            apiProvider = apiProvider
+        )
+    }
 
     val swarmOrchestrator = SwarmOrchestrator(
         authManager = authManager,
@@ -186,7 +211,11 @@ class AppContainer(context: Context) {
         swarmConfigStore = swarmConfigStore,
         swarmOrchestrator = swarmOrchestrator,
         localContextStagingManager = localContextStagingManager,
-        skillManager = skillManager
+        skillManager = skillManager,
+        projectInstructionsProvider = {
+            val agentsFile = java.io.File(fileManager.rootDir, "AGENTS.md")
+            if (agentsFile.isFile) agentsFile.readText().take(24_000) else ""
+        }
     )
 }
 

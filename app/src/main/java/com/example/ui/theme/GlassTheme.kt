@@ -66,11 +66,11 @@ data class GlassThemeConfig(
 }
 
 val GlassShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(16.dp)
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 val GlassLightColorScheme: ColorScheme = lightColorScheme(
@@ -224,18 +224,19 @@ fun Modifier.glassChromeBlur(
     val baseColor = if (useSurface2) tokens.surface2 else tokens.surface1
     val tintAlpha = fallbackAlphaOverride ?: tokens.glassSurface(useSurface2 = useSurface2).alpha
 
+    val film = if (tokens.isDark) Color.White else Color.White
     return if (tokens.glassBlurEnabled && glassConfig.blurEnabled && hazeState != null) {
         this.hazeEffect(
             state = hazeState,
             style = HazeStyle(
                 backgroundColor = baseColor,
-                tint = HazeTint(color = baseColor.copy(alpha = (tintAlpha - 0.14f).coerceIn(0.36f, 0.88f))),
+                tint = HazeTint(color = film.copy(alpha = tintAlpha.coerceIn(0.08f, 0.72f))),
                 blurRadius = glassConfig.surfaceBlurRadius,
-                noiseFactor = if (tokens.isDark) 0.03f else 0.015f
+                noiseFactor = if (tokens.isDark) 0.025f else 0.012f
             )
         )
     } else {
-        this.background(baseColor.copy(alpha = tintAlpha))
+        this.background(baseColor.copy(alpha = (tintAlpha * 1.15f).coerceIn(0.10f, 0.95f)))
     }
 }
 
@@ -251,15 +252,21 @@ fun Modifier.glassSurface(
 ): Modifier {
     val tokens = LocalSwissTokens.current
     val glassConfig = LocalGlassConfig.current
+    val fillTop = if (tokens.isDark) Color.White.copy(alpha = if (elevated) 0.17f else 0.11f)
+                  else Color.White.copy(alpha = if (elevated) 0.78f else 0.60f)
+    val fillBottom = if (tokens.isDark) Color.White.copy(alpha = if (elevated) 0.09f else 0.055f)
+                     else Color.White.copy(alpha = if (elevated) 0.62f else 0.42f)
+    val rimTop = customBorderColor ?: if (tokens.isDark) Color.White.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.95f)
+    val rimBottom = customBorderColor ?: if (tokens.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
     return this
         .clip(shape)
         .background(
-            brush = glassConfig.frostedFillBrush(tokens = tokens, elevated = elevated),
+            brush = Brush.verticalGradient(colors = listOf(fillTop, fillBottom)),
             shape = shape
         )
         .border(
             width = borderWidth,
-            brush = glassConfig.highlightBorderBrush(tokens = tokens, customBorderColor = customBorderColor),
+            brush = Brush.verticalGradient(colors = listOf(rimTop, rimBottom)),
             shape = shape
         )
 }
@@ -271,7 +278,7 @@ fun GlassTheme(
     glassTranslucency: Float = 0.78f,
     content: @Composable () -> Unit
 ) {
-    val clampedTranslucency = glassTranslucency.coerceIn(0.45f, 0.96f)
+    val clampedTranslucency = glassTranslucency.coerceIn(0.08f, 1f)
     val mode = if (darkTheme) ThemeMode.DARK else ThemeMode.LIGHT
     val tokens = tokensForTheme(mode, systemIsDark = darkTheme).copy(
         glassBlurEnabled = glassBlurEnabled,

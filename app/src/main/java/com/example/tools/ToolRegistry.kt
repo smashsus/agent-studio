@@ -50,8 +50,8 @@ class ToolRegistry(builtInTools: List<AgentTool>) {
             }
         }
         val serializedSize = parsed.toString().length
-        if (serializedSize > 60_000) {
-            return Result.failure(IllegalArgumentException("Tool argument payload exceeds 60KB limit."))
+        if (serializedSize > 256_000) {
+            return Result.failure(IllegalArgumentException("Tool argument payload exceeds 256KB limit."))
         }
         return Result.success(parsed)
     }

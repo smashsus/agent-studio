@@ -67,7 +67,7 @@ data class SwissTokens(
     fun glassSurface(useSurface2: Boolean = false): Color {
         val base = if (useSurface2) surface2 else surface1
         if (!glassBlurEnabled) return base
-        val alpha = glassTranslucency.coerceIn(0.86f, 1.0f)
+        val alpha = glassTranslucency.coerceIn(0.08f, 1.0f)
         return base.copy(alpha = alpha)
     }
 
@@ -135,9 +135,11 @@ private val LightTokens = SwissTokens(
     strokeAccessible = GlassLightStrokeAccessible,
     glassBackdropTop = GlassLightBackdropTop,
     glassBackdropBottom = GlassLightBackdropBottom,
-    glassOrbPrimary = Color.Transparent,
-    glassOrbSecondary = Color.Transparent,
-    glassHighlightBorder = GlassLightBorder
+    glassOrbPrimary = Color(0x556D4FD8),
+    glassOrbSecondary = Color(0x4422B8D8),
+    glassHighlightBorder = Color(0x99FFFFFF),
+    glassTranslucency = 0.55f,
+    glassBlurEnabled = true
 )
 
 private val DarkTokens = SwissTokens(
@@ -162,9 +164,11 @@ private val DarkTokens = SwissTokens(
     strokeAccessible = GlassDarkStrokeAccessible,
     glassBackdropTop = GlassDarkBackdropTop,
     glassBackdropBottom = GlassDarkBackdropBottom,
-    glassOrbPrimary = Color.Transparent,
-    glassOrbSecondary = Color.Transparent,
-    glassHighlightBorder = GlassDarkBorder
+    glassOrbPrimary = Color(0x667C5CE6),
+    glassOrbSecondary = Color(0x4422B8D8),
+    glassHighlightBorder = Color(0x40FFFFFF),
+    glassTranslucency = 0.14f,
+    glassBlurEnabled = true
 )
 
 private val OledTokens = SwissTokens(
@@ -187,11 +191,13 @@ private val OledTokens = SwissTokens(
     brandTint = GlassDarkBrandTint,
     brandBorder = GlassDarkBrandBorder,
     strokeAccessible = GlassDarkStrokeAccessible,
-    glassBackdropTop = OledBackground,
+    glassBackdropTop = Color(0xFF0B0917),
     glassBackdropBottom = OledBackground,
-    glassOrbPrimary = Color.Transparent,
-    glassOrbSecondary = Color.Transparent,
-    glassHighlightBorder = OledBorder
+    glassOrbPrimary = Color(0x557C5CE6),
+    glassOrbSecondary = Color(0x3322B8D8),
+    glassHighlightBorder = Color(0x38FFFFFF),
+    glassTranslucency = 0.12f,
+    glassBlurEnabled = true
 )
 
 fun tokensForTheme(mode: ThemeMode, systemIsDark: Boolean = false): SwissTokens = when (mode) {
@@ -203,6 +209,10 @@ fun tokensForTheme(mode: ThemeMode, systemIsDark: Boolean = false): SwissTokens 
 
 val LocalSwissTokens = staticCompositionLocalOf { LightTokens }
 
+/** Square's glass engine asks which side the page is on and what ink covers it. */
+val LocalLightTheme = staticCompositionLocalOf { false }
+val LocalInkOverride = staticCompositionLocalOf<Color?> { null }
+
 val SwissShapes: Shapes = GlassShapes
 
 @Composable
@@ -213,7 +223,7 @@ fun AgentStudioTheme(
     content: @Composable () -> Unit
 ) {
     val systemIsDark = isSystemInDarkTheme()
-    val clampedTranslucency = glassTranslucency.coerceIn(0.45f, 0.96f)
+    val clampedTranslucency = glassTranslucency.coerceIn(0.08f, 1f)
     val baseTokens = tokensForTheme(themeMode, systemIsDark = systemIsDark)
     val tokens = baseTokens.copy(
         glassBlurEnabled = glassBlurEnabled,
@@ -228,7 +238,9 @@ fun AgentStudioTheme(
 
     CompositionLocalProvider(
         LocalSwissTokens provides tokens,
-        LocalGlassConfig provides glassConfig
+        LocalGlassConfig provides glassConfig,
+        LocalLightTheme provides !tokens.isDark,
+        LocalInkOverride provides null
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

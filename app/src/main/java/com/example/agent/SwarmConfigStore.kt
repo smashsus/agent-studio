@@ -148,6 +148,6 @@ class SwarmConfigStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "agent_studio_swarm"
         private const val KEY_SWARM_JSON = "swarm_config_json"
-        const val MAX_SWARM_AGENTS = 8
+        const val MAX_SWARM_AGENTS = 64
     }
 }

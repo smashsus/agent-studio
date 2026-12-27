@@ -11,6 +11,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.agent.AgentProfile
+import com.example.agent.TodoItem
+import com.example.agent.TodoStore
 import com.example.agent.SwarmConfig
 import com.example.app.AgentStudioApp
 import com.example.authentication.AuthState
@@ -87,6 +89,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val authState: StateFlow<AuthState> = container.authManager.authState
     val preferredMode: StateFlow<ProviderMode> = container.authManager.preferredMode
     val executionState: StateFlow<ExecutionUiState> = container.executionMonitor.state
+    val todos: StateFlow<List<TodoItem>> = TodoStore.todos
 
     val settings: StateFlow<AgentSettings> = container.settingsStore.settings.stateIn(
         scope = viewModelScope,
@@ -1096,6 +1099,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 "Agent Tools Mode active (planning, tools & Swarm enabled)."
             }
         }
+    }
+
+    fun setPlanMode(enabled: Boolean) {
+        viewModelScope.launch {
+            container.settingsStore.setPlanMode(enabled)
+            _snackbarMessage.value = if (enabled) {
+                "Plan Mode active (read-only investigation & planning)."
+            } else {
+                "Build Mode active (full agent tools & workflows)."
+            }
+        }
+    }
+
+    fun setContextCompaction(enabled: Boolean) {
+        viewModelScope.launch { container.settingsStore.setContextCompaction(enabled) }
+    }
+
+    fun clearTodos() {
+        TodoStore.clear()
     }
 
     fun setLocalContextPreferences(autoRetrieve: Boolean, tokenBudget: Int, maxDocs: Int) {

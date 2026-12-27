@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.graphics.compositeOver
+
 import com.example.model.WebBridgeProvider
 import com.example.permissions.ToolRiskLevel
 import com.example.settings.AgentSettings
@@ -416,9 +418,11 @@ class ExampleUnitTest {
         assertTrue(!dark.hasAmbientOrbs)
         assertTrue(!oled.hasAmbientOrbs)
         assertEquals(androidx.compose.ui.graphics.Color(0xFF000000), oled.background)
-        assertTrue(contrast(light.mutedText, light.surface1) >= 4.5)
-        assertTrue(contrast(dark.mutedText, dark.surface1) >= 4.5)
-        assertTrue(contrast(oled.mutedText, oled.surface1) >= 4.5)
+        // Surfaces are translucent film over the page ground; contrast is measured
+        // against the composited result, which is what the eye actually sees.
+        assertTrue(contrast(light.mutedText, light.surface1.compositeOver(light.background)) >= 4.5)
+        assertTrue(contrast(dark.mutedText, dark.surface1.compositeOver(dark.background)) >= 4.5)
+        assertTrue(contrast(oled.mutedText, oled.surface1.compositeOver(oled.background)) >= 4.5)
     }
 
     @Test

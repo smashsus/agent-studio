@@ -24,7 +24,7 @@ import com.example.ui.components.GlassAmbientBackdrop
 import com.example.ui.glass.LocalAppBackdrop
 import com.example.ui.glass.backdrop.backdrops.layerBackdrop
 import com.example.ui.glass.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.navigation.AgentStudioAppRoot
+import com.example.ui.screens.SkydiveAppRoot
 import com.example.ui.theme.AgentStudioTheme
 import com.example.ui.theme.ThemeMode
 
@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize(),
                             showAmbientOrbs = false
                         ) {
-                            AgentStudioAppRoot(viewModel = viewModel)
+                            SkydiveAppRoot(viewModel = viewModel)
                         }
                     }
                 }

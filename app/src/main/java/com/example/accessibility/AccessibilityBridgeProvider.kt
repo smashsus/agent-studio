@@ -26,7 +26,7 @@ class AccessibilityBridgeProvider : ContentProvider() {
                     return Bundle().apply {
                         putString(
                             AgentAccessibilityService.KEY_ERROR,
-                            "Accessibility service is not connected. Enable Agent Studio in Android Accessibility Settings."
+                            "Accessibility service is not connected. Enable Skydive in Android Accessibility settings."
                         )
                     }
                 }
@@ -44,7 +44,7 @@ class AccessibilityBridgeProvider : ContentProvider() {
                         putBoolean(AgentAccessibilityService.KEY_SUCCESS, false)
                         putString(
                             AgentAccessibilityService.KEY_ERROR,
-                            "Accessibility service is not connected. Enable Agent Studio in Android Accessibility Settings."
+                            "Accessibility service is not connected. Enable Skydive in Android Accessibility settings."
                         )
                     }
                 }

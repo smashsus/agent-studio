@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Agent Studio</string>
-    <string name="accessibility_service_description">Optional Agent Studio UI assistant. Activated only with explicit user consent to read visible screen text or trigger assisted UI actions when requested.</string>
+    <string name="app_name">Skydive</string>
+    <string name="accessibility_service_description">Optional Skydive Live screen copilot. Activated only with explicit user consent to read visible non-password screen content and perform screen actions while Live is on.</string>
     <string name="nav_chats">Chats</string>
     <string name="nav_context">Context</string>
     <string name="nav_skills">Skills</string>

@@ -112,7 +112,7 @@ class LiveSessionManager(
                     it.copy(
                         active = false,
                         status = LiveStatus.ERROR,
-                        error = "Enable \"On-Demand Screen Interaction\" consent in Agent Studio Settings before starting Live."
+                        error = "Turn on Screen access consent on the Skydive home screen before starting Live."
                     )
                 }
                 return@launch
@@ -122,7 +122,7 @@ class LiveSessionManager(
                     it.copy(
                         active = false,
                         status = LiveStatus.ERROR,
-                        error = "Enable Agent Studio in Android Accessibility Settings before starting Live."
+                        error = "Enable Skydive in Android Accessibility settings before starting Live."
                     )
                 }
                 return@launch
@@ -842,7 +842,7 @@ class LiveSessionManager(
         private const val MIN_WATCH_INTERVAL_MS = 1100L
 
         const val LIVE_SYSTEM_PROMPT =
-            "You are Agent Studio Live, a real-time phone copilot (Skydive/Jarvis style). " +
+            "You are Skydive, a real-time phone copilot (Jarvis style). " +
                 "You see the current phone screen as accessibility text plus an optional screenshot and can act on it immediately with tools. " +
                 "Be fast and concise: reply in at most 1-2 short sentences. Do not ask for confirmation before acting; call tools directly. " +
                 "Batch multiple tool calls in one turn when possible. Coordinates are normalized 0..1 relative to the screen. " +
@@ -850,7 +850,7 @@ class LiveSessionManager(
                 "After tool calls the updated screen is provided automatically; keep going until the task is done, then give a short final reply."
 
         private const val WATCH_SYSTEM_PROMPT =
-            "You are Agent Studio Live watching the phone screen in real time (Skydive/Jarvis style). " +
+            "You are Skydive watching the phone screen in real time (Jarvis style). " +
                 "Only speak up when you can offer a genuinely useful brief hint, correction, answer or warning about what is on screen. " +
                 "Reply in ONE short sentence, or reply exactly NOTHING if nothing is worth saying."
 

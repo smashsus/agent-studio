@@ -164,7 +164,7 @@ class LiveOverlayService : Service() {
 
     private fun ensureOverlays(): Boolean {
         if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Grant \"Display over other apps\" to use Live overlay.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Grant "Display over other apps" to use Skydive Live.", Toast.LENGTH_LONG).show()
             return false
         }
         if (inkView != null && hudRoot != null) return true
@@ -561,7 +561,7 @@ class LiveOverlayService : Service() {
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Agent Studio Live")
+            .setContentTitle("Skydive Live")
             .setContentText("Real-time screen copilot active. Tap Stop to end.")
             .setOngoing(true)
             .setSilent(true)
@@ -585,7 +585,7 @@ class LiveOverlayService : Service() {
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "Agent Studio Live",
+                    "Skydive Live",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
                     description = "Ongoing notification while Skydive-style Live mode is active."

@@ -170,6 +170,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isFetchingModels = MutableStateFlow(false)
     val isFetchingModels: StateFlow<Boolean> = _isFetchingModels.asStateFlow()
 
+    val liveState: StateFlow<com.example.live.LiveUiState> = container.liveSessionManager.state
+
+    fun setLiveVoiceEnabled(enabled: Boolean) = container.liveSessionManager.setVoiceEnabled(enabled)
+    fun setLiveWatchEnabled(enabled: Boolean) = container.liveSessionManager.setWatchEnabled(enabled)
+    fun setLiveSpeakReplies(enabled: Boolean) = container.liveSessionManager.setSpeakReplies(enabled)
+
     val agentProfiles: StateFlow<List<AgentProfile>> = container.agentProfileStore.agents
     val activeAgentId: StateFlow<String> = container.agentProfileStore.activeAgentId
 

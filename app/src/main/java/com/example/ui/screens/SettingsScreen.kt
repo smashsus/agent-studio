@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.live.LiveOverlayService
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Bell
@@ -688,6 +690,58 @@ fun SettingsScreen(
                             )
                         }
                     )
+                    SwissDivider()
+                    val overlayGranted = Settings.canDrawOverlays(context)
+                    SwissSettingRow(
+                        icon = PhosphorIcons.Regular.HandTap,
+                        title = "Live Mode Overlay (Skydive/Jarvis)",
+                        description = "Floating LIVE pill, captions and neon ink hints over other apps",
+                        currentValue = when {
+                            !overlayGranted -> "Overlay permission required"
+                            !settings.accessibilityUserConsent -> "Enable screen consent above"
+                            !a11yConnected -> "Accessibility service inactive"
+                            else -> "Ready — tap LIVE in the chat top bar"
+                        },
+                        trailing = {
+                            SwissOutlinedButton(
+                                text = if (overlayGranted) "Settings" else "Allow",
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                Uri.parse("package:${context.packageName}")
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.testTag("open_overlay_settings_button")
+                            )
+                        }
+                    )
+                    if (overlayGranted && settings.accessibilityUserConsent && a11yConnected) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = SwissGeometry.cardPadding, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            SwissOutlinedButton(
+                                text = "Start Live Mode",
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        LiveOverlayService.start(context)
+                                    } else {
+                                        runCatching { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                                        LiveOverlayService.start(context)
+                                    }
+                                },
+                                modifier = Modifier.testTag("start_live_mode_button")
+                            )
+                        }
+                    }
                 }
             }
 

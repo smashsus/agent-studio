@@ -9,7 +9,7 @@ import android.os.Bundle
 /**
  * Lightweight private ContentProvider running inside the ':a11y' process alongside
  * AgentAccessibilityService so the main app process can invoke on-demand accessibility
- * actions across process boundaries without exposing any external endpoints.
+ * actions and screen snapshots across process boundaries without exposing external endpoints.
  */
 class AccessibilityBridgeProvider : ContentProvider() {
 
@@ -20,6 +20,23 @@ class AccessibilityBridgeProvider : ContentProvider() {
         return when (method) {
             AgentAccessibilityService.METHOD_PING -> Bundle().apply {
                 putBoolean(AgentAccessibilityService.KEY_CONNECTED, service != null)
+            }
+            AgentAccessibilityService.METHOD_SNAPSHOT -> {
+                if (service == null) {
+                    return Bundle().apply {
+                        putString(
+                            AgentAccessibilityService.KEY_ERROR,
+                            "Accessibility service is not connected. Enable Agent Studio in Android Accessibility Settings."
+                        )
+                    }
+                }
+                runCatching {
+                    service.buildSnapshot(extras?.getBoolean(AgentAccessibilityService.KEY_INCLUDE_IMAGE, false) ?: false)
+                }.getOrElse { err ->
+                    Bundle().apply {
+                        putString(AgentAccessibilityService.KEY_ERROR, "Snapshot failed: ${err.message ?: "Unknown"}")
+                    }
+                }
             }
             AgentAccessibilityService.METHOD_ACTION -> {
                 if (service == null) {
@@ -36,7 +53,8 @@ class AccessibilityBridgeProvider : ContentProvider() {
                 val (ok, output, error) = AgentAccessibilityService.runOnServiceMainThread(
                     service = service,
                     action = action,
-                    targetText = targetText
+                    targetText = targetText,
+                    extras = extras
                 )
                 Bundle().apply {
                     putBoolean(AgentAccessibilityService.KEY_SUCCESS, ok)

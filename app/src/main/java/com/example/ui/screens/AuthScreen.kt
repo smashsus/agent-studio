@@ -340,6 +340,22 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    val isOpenCodeZen = baseUrlInput.contains("opencode.ai", ignoreCase = true)
+                    if (isOpenCodeZen) {
+                        Surface(
+                            color = tokens.primaryAccent.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(SwissGeometry.radiusSmall),
+                            border = BorderStroke(SwissGeometry.borderWidth, tokens.primaryAccent.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "OpenCode Zen: create a free API key at https://opencode.ai/auth and paste it below. Free models end in -free (e.g. deepseek-v4.1-flash-free, mimo-v2.6-flash-free) plus big-pickle. Fetch Models pulls the live OpenCode catalog.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tokens.primaryAccent,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
                     val isFreeLlmApiQuick = baseUrlInput.contains("freellmapi", ignoreCase = true) ||
                         baseUrlInput.contains(":3001", ignoreCase = true)
                     val isLocalQuick = com.example.model.OpenAiCompatibleModelProvider.isLocalEndpointUrl(baseUrlInput)

@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,6 +69,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -97,6 +100,7 @@ import com.example.ui.components.AssistantEditorialMessage
 import com.example.ui.components.ChatHistorySheet
 import com.example.ui.components.ContextMateSheet
 import com.example.ui.components.GeminiChatInputArea
+import com.example.live.LiveOverlayService
 import com.example.ui.components.GlassDrawerToggleButton
 import com.example.ui.components.LiveExecutionProgressCard
 import com.example.ui.components.LocalContextWindowSheet
@@ -130,6 +134,7 @@ fun ChatScreen(
 ) {
     val tokens = LocalSwissTokens.current
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val summaries by viewModel.conversationSummaries.collectAsStateWithLifecycle()
     val activeId by viewModel.activeConversationId.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
@@ -240,6 +245,54 @@ fun ChatScreen(
     ) { granted ->
         if (granted) launchVoiceRecognizer()
         else viewModel.postMessage("Microphone permission is required for voice input.")
+    }
+
+    var pendingLiveStart by remember { mutableStateOf(false) }
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (pendingLiveStart) {
+            pendingLiveStart = false
+            if (Settings.canDrawOverlays(context)) {
+                LiveOverlayService.start(context)
+            } else {
+                viewModel.postMessage("Display over other apps permission is required for Live overlay.")
+            }
+        }
+    }
+    val liveMicLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        // Live starts either way; voice input just stays off if the mic is denied.
+        LiveOverlayService.start(context)
+    }
+    val startLiveMode = {
+        when {
+            !settings.accessibilityUserConsent -> {
+                viewModel.postMessage("Enable On-Demand Screen Interaction in Settings before starting Live.")
+            }
+            !Settings.canDrawOverlays(context) -> {
+                pendingLiveStart = true
+                runCatching {
+                    overlayPermissionLauncher.launch(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                    )
+                }.onFailure {
+                    pendingLiveStart = false
+                    viewModel.postMessage("Open Settings > Apps > Special access > Display over other apps and allow Agent Studio.")
+                }
+            }
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED -> {
+                liveMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            else -> {
+                LiveOverlayService.start(context)
+            }
+        }
+        Unit
     }
 
     val activeSummary = remember(summaries, activeId) {
@@ -474,7 +527,8 @@ fun ChatScreen(
                     viewModel.refreshContextMate()
                     showContextMateSheet = true
                 },
-                onNewThread = { viewModel.createNewConversation() }
+                onNewThread = { viewModel.createNewConversation() },
+                onStartLive = startLiveMode
             )
 
             AnimatedVisibility(
@@ -722,7 +776,8 @@ private fun ChatTopBar(
     onOpenModels: () -> Unit,
     onOpenSwarm: () -> Unit,
     onOpenContextMate: () -> Unit,
-    onNewThread: () -> Unit
+    onNewThread: () -> Unit,
+    onStartLive: () -> Unit
 ) {
     val tokens = LocalSwissTokens.current
     val openDrawer = LocalGlassDrawerOpener.current
@@ -957,6 +1012,34 @@ private fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                Surface(
+                    color = tokens.primaryAccent.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, tokens.primaryAccent.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onStartLive)
+                        .testTag("chat_live_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(tokens.primaryAccent)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "LIVE",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.primaryAccent,
+                            maxLines = 1
+                        )
+                    }
+                }
                 IconButton(
                     onClick = onOpenHistory,
                     modifier = Modifier

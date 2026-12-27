@@ -104,7 +104,7 @@ class OpenAiCompatibleModelProvider(
                 .url("$baseUrl/chat/completions")
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
-                .header("User-Agent", USER_AGENT)
+                .header("User-Agent", resolveUserAgent(baseUrl))
             if (apiKey != LOCAL_DEFAULT_TOKEN) {
                 httpRequestBuilder.header("Authorization", "Bearer $apiKey")
             }
@@ -170,6 +170,19 @@ class OpenAiCompatibleModelProvider(
                         } else {
                             put("content", JsonNull)
                         }
+                    } else if (msg.role == "user" && msg.imageDataUrls.isNotEmpty()) {
+                        put("content", buildJsonArray {
+                            add(buildJsonObject {
+                                put("type", "text")
+                                put("text", msg.content)
+                            })
+                            msg.imageDataUrls.forEach { url ->
+                                add(buildJsonObject {
+                                    put("type", "image_url")
+                                    put("image_url", buildJsonObject { put("url", url) })
+                                })
+                            }
+                        })
                     } else {
                         put("content", msg.content)
                     }
@@ -199,6 +212,10 @@ class OpenAiCompatibleModelProvider(
     companion object {
         const val USER_AGENT = "AgentStudio-Android/1.0"
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** OpenCode Zen requires an OpenCode client identifier for its free-tier models. */
+        internal fun resolveUserAgent(baseUrl: String): String =
+            if (baseUrl.contains("opencode.ai", ignoreCase = true)) "opencode" else USER_AGENT
 
         internal fun executeRequestWithTlsFallback(
             request: Request,
@@ -300,10 +317,16 @@ class OpenAiCompatibleModelProvider(
             if (cleanKey.isEmpty() && !isLocalEndpointUrl(cleanBase)) {
                 return@withContext Result.failure(IllegalArgumentException("API key is required to fetch /models."))
             }
+            // OpenCode Zen exposes its model catalog one path above the OpenAI-compatible base.
+            val modelsUrl = if (cleanBase.contains("opencode.ai/inference/openai", ignoreCase = true)) {
+                "https://opencode.ai/inference/v1/models"
+            } else {
+                "$cleanBase/models"
+            }
             val reqBuilder = Request.Builder()
-                .url("$cleanBase/models")
+                .url(modelsUrl)
                 .header("Accept", "application/json")
-                .header("User-Agent", USER_AGENT)
+                .header("User-Agent", resolveUserAgent(cleanBase))
             if (cleanKey.isNotEmpty() && cleanKey != LOCAL_DEFAULT_TOKEN) {
                 reqBuilder.header("Authorization", "Bearer $cleanKey")
             }

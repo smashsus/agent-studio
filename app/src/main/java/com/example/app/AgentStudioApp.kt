@@ -19,6 +19,7 @@ import com.example.execution.ExecutionMonitor
 import com.example.execution.TaskPlanner
 import com.example.github.GitHubApiClient
 import com.example.github.GitHubAuthManager
+import com.example.live.LiveSessionManager
 import com.example.mcp.McpClient
 import com.example.mcp.McpManager
 import com.example.memory.ContextMateManager
@@ -216,6 +217,14 @@ class AppContainer(context: Context) {
             val agentsFile = java.io.File(fileManager.rootDir, "AGENTS.md")
             if (agentsFile.isFile) agentsFile.readText().take(24_000) else ""
         }
+    )
+
+    val liveSessionManager = LiveSessionManager(
+        context = appContext,
+        authManager = authManager,
+        providerRegistryStore = providerRegistryStore,
+        agentProfileStore = agentProfileStore,
+        settingsStore = settingsStore
     )
 }
 

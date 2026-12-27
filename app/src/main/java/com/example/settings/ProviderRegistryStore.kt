@@ -223,6 +223,7 @@ class ProviderRegistryStore(
                     baseUrl.contains(":3001", ignoreCase = true) -> "FreeLLMAPI"
                 baseUrl.contains("fasfas.ai/rp", ignoreCase = true) -> "Fasfas RP"
                 baseUrl.contains("fasfas.ai", ignoreCase = true) -> "Fasfas AI"
+                baseUrl.contains("opencode.ai", ignoreCase = true) -> "OpenCode Zen"
                 baseUrl.contains("openrouter.ai", ignoreCase = true) -> "OpenRouter"
                 baseUrl.contains("api.openai.com", ignoreCase = true) -> "OpenAI"
                 baseUrl.contains("api.groq.com", ignoreCase = true) -> "Groq"
@@ -235,6 +236,24 @@ class ProviderRegistryStore(
         }
 
         val builtInPresets = listOf(
+            ProviderPreset(
+                id = "opencode",
+                name = "OpenCode Zen (Free)",
+                baseUrl = "https://opencode.ai/inference/openai/v1",
+                defaultModelId = "deepseek-v4.1-flash-free",
+                suggestedModels = listOf(
+                    "deepseek-v4.1-flash-free",
+                    "mimo-v2.6-flash-free",
+                    "nemotron-3.5-super-vl-free",
+                    "nemotron-3.5-lightning-free",
+                    "big-pickle",
+                    "muse-ember-1.1-free",
+                    "tidepool-alpha-free",
+                    "iceman-free",
+                    "flint-v1.1-free",
+                    "hy4-flash-free"
+                )
+            ),
             ProviderPreset(
                 id = "freellmapi",
                 name = "FreeLLMAPI",

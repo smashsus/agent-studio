@@ -10,7 +10,9 @@ data class ModelMessage(
     val content: String,
     val toolCallId: String? = null,
     val toolName: String? = null,
-    val toolCalls: List<ToolCallRequest>? = null
+    val toolCalls: List<ToolCallRequest>? = null,
+    /** Optional data URLs (e.g. data:image/jpeg;base64,...) attached as image parts on user messages. */
+    val imageDataUrls: List<String> = emptyList()
 )
 
 data class ModelRequest(

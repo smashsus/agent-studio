@@ -243,7 +243,7 @@ class LiveOverlayService : Service() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedBg(0xF20A1220, 0xAA00E5FF, 28)
+            background = roundedBg(0xF20A1220.toInt(), 0xAA00E5FF.toInt(), 28)
             setPadding(dp(12), dp(7), dp(8), dp(7))
         }
         statusDot = TextView(this).apply {
@@ -270,7 +270,7 @@ class LiveOverlayService : Service() {
             stopSelf()
         }.apply {
             setTextColor(STOP_COLOR)
-            background = roundedBg(0x33FF5A6E, 0x88FF5A6E, 14)
+            background = roundedBg(0x33FF5A6E, 0x88FF5A6E.toInt(), 14)
         }
         row.addView(statusDot, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         row.addView(statusText, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -311,7 +311,7 @@ class LiveOverlayService : Service() {
         captionView = TextView(this).apply {
             textSize = 13f
             setTextColor(TEXT_COLOR)
-            background = roundedBg(0xD9050B14, 0x8800E5FF, 16)
+            background = roundedBg(0xD9050B14.toInt(), 0x8800E5FF.toInt(), 16)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             maxWidth = dp(310)
             maxLines = 5
@@ -330,7 +330,7 @@ class LiveOverlayService : Service() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedBg(0xF50A1220, 0xAA00E5FF, 24)
+            background = roundedBg(0xF50A1220.toInt(), 0xAA00E5FF.toInt(), 24)
             setPadding(dp(10), dp(6), dp(6), dp(6))
             visibility = View.GONE
         }

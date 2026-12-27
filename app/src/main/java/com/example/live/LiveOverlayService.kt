@@ -164,7 +164,7 @@ class LiveOverlayService : Service() {
 
     private fun ensureOverlays(): Boolean {
         if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Grant "Display over other apps" to use Skydive Live.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Grant \"Display over other apps\" to use Skydive Live.", Toast.LENGTH_LONG).show()
             return false
         }
         if (inkView != null && hudRoot != null) return true

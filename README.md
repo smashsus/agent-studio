@@ -16,7 +16,10 @@
 - **Acts through a small, fixed action set.** Tap, long-press, type, submit, scroll, Back, Home, Recents, Notifications, open an installed app, open a URL and wait. The model returns JSON; it never runs code on the phone.
 - **Batches safe moves, then re-reads the screen.** For example: tap a search box, type a query, submit it. Screen-changing actions such as scroll, Back, Home or opening an app end the batch so the next decision uses fresh node IDs.
 - **Stores multiple providers.** Keep any number of OpenAI-compatible endpoints (OpenAI, OpenRouter, a local Ollama/llama.cpp server, a proxy) on-device, name them, edit them, and switch the active one with one tap. API keys are encrypted individually with Android Keystore AES-GCM.
-- **Lets you customise the floating console.** Width, opacity, corner radius, accent colour, auto-collapse while working, start-at-bottom, and drag-anywhere positioning — all with a live preview and applied to the running overlay without restarting it.
+- **Tints itself from the active model.** Each provider maps to a colour palette: white/silver for OpenAI (ChatGPT), orange for Anthropic Claude, a rainbow gradient for Gemini, blue for DeepSeek, and distinct palettes for open-weight families (Llama, Mistral, Qwen, Gemma, Phi, GLM, Kimi, Cohere) with a teal-green fallback for local or unrecognised endpoints. The app backdrop, buttons, Gooey Plus mark and floating console all follow the active provider's palette, and change live when you switch providers.
+- **Gooey Plus mark with reveal.** The floating console and the app's hero, provider cards, editor and overlay preview use an animated Gooey Plus: a soft plus with filleted arms and orbiting droplets filled with the model's gradient. Switching provider or opening a page replays the reveal as the droplets swing in and the plus springs up.
+- **Lets you customise the floating console.** Width, opacity, corner radius, accent colour, auto-collapse while working, start-at-bottom, and drag-anywhere positioning — all with a live preview and applied to the running overlay without restarting it. By default the console matches the active model's palette; turn off **Match active model** to pick a fixed accent swatch instead.
+- **Toasts on open and close.** A short confirmation appears when the floating console opens and when it closes, in addition to the persistent notification and the in-app status capsule.
 - **Shows the exact system prompt.** The **Prompt** tab displays the full system message sent before every step, with a copy button, the step and memory limits, the action loop and the privacy boundaries.
 - **Stays out of the way.** A floating glass console shows status and recent actions, collapses to a slim top bar while the agent works, and only takes keyboard focus while you are typing a command.
 - **Stops when you say so.** Press `×` on the console, use **Stop agent** in the notification, or press **Stop agent** in the app. Sending a new command while one is running cancels the old run and starts fresh.
@@ -27,13 +30,13 @@ This APK is **screen control with text commands**. Voice input, local speech rec
 
 ## Interface
 
-The app uses a glass-and-ambient-gradient visual language inspired by [Square](https://github.com/Lelonio/Square): frosted translucent cards over a dynamic colour backdrop that shifts per tab, a floating bottom dock, thin sliders with round white thumbs, colour swatches and tabbed pages.
+The app uses a glass-and-ambient-gradient visual language inspired by [Square](https://github.com/Lelonio/Square): frosted translucent cards over a dynamic colour backdrop that shifts per tab, a floating bottom dock, thin sliders with round white thumbs, colour swatches and tabbed pages. The backdrop and accent colours are driven by the active provider's model palette.
 
 | Tab | What lives there |
 | --- | --- |
 | **Agent** | Start/Stop, setup checklist (Screen access, Display over other apps, active Model provider), console shortcut and safety note |
 | **Models** | Saved provider cards with Use / Edit / Delete, plus an add/edit page with validation |
-| **Overlay** | Live preview and controls for the floating console: size, shape, opacity, behaviour, position reset and accent swatches |
+| **Overlay** | Live preview and controls for the floating console: size, shape, opacity, behaviour, position reset, **Match active model** palette toggle and manual accent swatches |
 | **Prompt** | Read-only view of the system prompt, copy button, loop explanation and limits |
 
 ## How it works
@@ -59,9 +62,12 @@ The agent loop is a small Kotlin coroutine in `agent/AgentEngine.kt`. It keeps a
 | `.../ui/ModelsTab.kt` | Provider list, add/edit form, validation |
 | `.../ui/OverlayTab.kt` | Live overlay preview and customisation controls |
 | `.../ui/PromptTab.kt` | System prompt inspector and loop notes |
-| `.../ui/Glass.kt`, `AgentTheme.kt` | Glass components, sliders, fields, dock glyphs, theme |
+| `.../ui/Glass.kt`, `AgentTheme.kt` | Glass components, sliders, fields, dock glyphs, theme, palette composition locals |
+| `.../ui/GooeyPlus.kt` | Compose Gooey Plus mark with reveal animation |
+| `.../data/ModelPalette.kt` | Model-family → colour palette mapping |
 | `.../overlay/AgentOverlayService.kt` | Foreground service, window flags, drag/resize, live settings |
-| `.../overlay/OverlayPanel.kt` | Programmatic floating console: collapsed bar, console, typing mode, glass appearance |
+| `.../overlay/OverlayPanel.kt` | Programmatic floating console: collapsed bar, console, typing mode, glass appearance, model tint |
+| `.../overlay/GooeyPlusView.kt` | Animated Gooey Plus mark drawn in the console header |
 | `.../overlay/OverlayRuntime.kt` | Shared running state and live overlay settings flow |
 | `.../agent/AgentEngine.kt` | Snapshot → model → parse → act → snapshot loop |
 | `.../agent/AgentPrompt.kt` | System prompt, action reference and history trimming |
@@ -87,7 +93,7 @@ The agent loop is a small Kotlin coroutine in `agent/AgentEngine.kt`. It keeps a
    - Upgrading from the single-provider build? Your saved endpoint is migrated automatically as **My provider**.
 4. Back on the **Agent** tab, tap **Enable** next to **Screen access** and turn on Agent Studio under Android Accessibility settings. Password fields are excluded from snapshots.
 5. Tap **Allow** next to **Display over other apps** and grant the permission. This is required for the floating console.
-6. Optional: open the **Overlay** tab to tune width, opacity, corner radius, accent colour, auto-collapse and start position. **Prompt** shows exactly what the model is told.
+6. Optional: open the **Overlay** tab to tune width, opacity, corner radius, colour mode (follow the model palette or pick a fixed accent), auto-collapse and start position. **Prompt** shows exactly what the model is told.
 7. Tap **Start agent**. Allow notifications when asked (Android 13+) so the foreground console has a visible notification.
 8. The console appears over the screen. Tap **Type a command…**, enter something like `Open YouTube, search for lofi hip hop and play the first result`, and tap **Send**.
 

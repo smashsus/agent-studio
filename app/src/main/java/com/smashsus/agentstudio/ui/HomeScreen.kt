@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,19 +34,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smashsus.agentstudio.data.AgentStore
+import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.OverlaySettings
 import com.smashsus.agentstudio.data.OverlaySettingsStore
 import com.smashsus.agentstudio.overlay.OverlayRuntime
 
-enum class AppTab(
-    val label: String,
-    val glyph: TabIconKind,
-    val backdrop: List<Color>
-) {
-    Agent("AGENT", TabIconKind.Agent, listOf(Color(0xFFFF6B35), Color(0xFF2F8F9D), Color(0xFF7B3FF2))),
-    Models("MODELS", TabIconKind.Models, listOf(Color(0xFF5EB1FF), Color(0xFF7B3FF2), Color(0xFF2F8F9D))),
-    Overlay("OVERLAY", TabIconKind.Overlay, listOf(Color(0xFF59D6A6), Color(0xFF2F8F9D), Color(0xFFF2C14E))),
-    Prompt("PROMPT", TabIconKind.Prompt, listOf(Color(0xFFFF6F91), Color(0xFF7B3FF2), Color(0xFFFF6B35)))
+enum class AppTab(val label: String, val glyph: TabIconKind) {
+    Agent("AGENT", TabIconKind.Agent),
+    Models("MODELS", TabIconKind.Models),
+    Overlay("OVERLAY", TabIconKind.Overlay),
+    Prompt("PROMPT", TabIconKind.Prompt)
+}
+
+/** Rearranges the active model's palette so each tab has its own tint without leaving the family. */
+private fun backdropFor(tab: AppTab, palette: ModelPalette): List<Color> {
+    val base = palette.composeColors()
+    val ordered = when (tab) {
+        AppTab.Agent -> base
+        AppTab.Models -> base.reversed()
+        AppTab.Overlay -> base.drop(1) + base.first()
+        AppTab.Prompt -> base.drop(2) + base.take(2)
+    }
+    return if (ordered.size >= 3) ordered else listOf(
+        Color(palette.primary),
+        Color(palette.secondary),
+        Color(palette.tertiary)
+    )
 }
 
 @Composable
@@ -66,6 +78,13 @@ fun HomeScreen() {
         OverlayRuntime.setSettings(overlayStore.load())
     }
 
+    val palette = remember(activeProvider) {
+        activeProvider?.let { ModelPalette.forModel(it.model, it.baseUrl) } ?: ModelPalette.DEFAULT
+    }
+    LaunchedEffect(palette) {
+        OverlayRuntime.setPalette(palette)
+    }
+
     fun refreshProviders() {
         providers = store.providers()
         activeProvider = store.activeProvider()
@@ -78,47 +97,51 @@ fun HomeScreen() {
         OverlayRuntime.setSettings(clean)
     }
 
-    Box(Modifier.fillMaxSize().background(Ink)) {
-        AmbientBackdrop(colors = tab.backdrop)
+    ProvideModelPalette(palette) {
+        Box(Modifier.fillMaxSize().background(Ink)) {
+            AmbientBackdrop(colors = backdropFor(tab, palette))
 
-        when (tab) {
-            AppTab.Agent -> AgentTab(
-                running = running,
-                activeProvider = activeProvider,
-                onOpenModels = { tab = AppTab.Models },
-                onOpenOverlay = { tab = AppTab.Overlay }
-            )
-            AppTab.Models -> ModelsTab(
-                providers = providers,
-                activeId = activeProvider?.id,
-                onEditorOpenChange = { editorOpen = it },
-                onActivate = { id ->
-                    store.setActive(id)
-                    refreshProviders()
-                },
-                onDelete = { id ->
-                    store.delete(id)
-                    refreshProviders()
-                },
-                onSave = { provider ->
-                    store.upsert(provider)
-                    refreshProviders()
-                }
-            )
-            AppTab.Overlay -> OverlayTab(
-                settings = overlaySettings,
-                running = running,
-                onChange = { applyOverlay(it) }
-            )
-            AppTab.Prompt -> PromptTab()
-        }
+            when (tab) {
+                AppTab.Agent -> AgentTab(
+                    running = running,
+                    activeProvider = activeProvider,
+                    palette = palette,
+                    onOpenModels = { tab = AppTab.Models },
+                    onOpenOverlay = { tab = AppTab.Overlay }
+                )
+                AppTab.Models -> ModelsTab(
+                    providers = providers,
+                    activeId = activeProvider?.id,
+                    onEditorOpenChange = { editorOpen = it },
+                    onActivate = { id ->
+                        store.setActive(id)
+                        refreshProviders()
+                    },
+                    onDelete = { id ->
+                        store.delete(id)
+                        refreshProviders()
+                    },
+                    onSave = { provider ->
+                        store.upsert(provider)
+                        refreshProviders()
+                    }
+                )
+                AppTab.Overlay -> OverlayTab(
+                    settings = overlaySettings,
+                    palette = palette,
+                    running = running,
+                    onChange = { applyOverlay(it) }
+                )
+                AppTab.Prompt -> PromptTab()
+            }
 
-        if (!(tab == AppTab.Models && editorOpen)) {
-            Dock(
-                current = tab,
-                onSelect = { tab = it },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            if (!(tab == AppTab.Models && editorOpen)) {
+                Dock(
+                    current = tab,
+                    onSelect = { tab = it },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
         }
     }
 }

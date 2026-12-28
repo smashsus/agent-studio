@@ -6,6 +6,8 @@ data class OverlaySettings(
     val opacityPercent: Int = 92,
     val cornerDp: Int = 22,
     val accentArgb: Int = DEFAULT_ACCENT,
+    /** When true the console uses the active model's palette instead of [accentArgb]. */
+    val followModel: Boolean = true,
     val autoCollapse: Boolean = true,
     val startAtBottom: Boolean = false,
     val offsetX: Int = NO_OFFSET,

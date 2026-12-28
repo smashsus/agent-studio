@@ -24,22 +24,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.OverlaySettings
 import kotlin.math.roundToInt
 
 @Composable
 fun OverlayTab(
     settings: OverlaySettings,
+    palette: ModelPalette,
     running: Boolean,
     onChange: (OverlaySettings) -> Unit
 ) {
-    val accent = Color(settings.accentArgb)
+    val accent = effectiveAccent(settings, palette)
+    val paletteLabel = palette.label
 
     Column(
         modifier = Modifier
@@ -67,7 +71,7 @@ fun OverlayTab(
         )
         Spacer(Modifier.height(18.dp))
 
-        OverlayPreview(settings)
+        OverlayPreview(settings = settings, palette = palette)
 
         Spacer(Modifier.height(22.dp))
         SectionLabel("SIZE & SHAPE")
@@ -166,46 +170,67 @@ fun OverlayTab(
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionLabel("ACCENT")
+        SectionLabel("PALETTE", if (settings.followModel) paletteLabel.uppercase() else "MANUAL")
         Spacer(Modifier.height(6.dp))
-        GlassCard(padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OverlaySettings.ACCENTS.forEach { argb ->
-                    val selected = argb == settings.accentArgb
-                    val swatchShape = PillShape
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(swatchShape)
-                            .then(
-                                if (selected) Modifier.border(2.dp, Color.White, swatchShape)
-                                else Modifier.border(1.dp, Color(0x26FFFFFF), swatchShape)
-                            )
-                            .clickable { onChange(settings.copy(accentArgb = argb)) }
-                            .padding(6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+        GlassCard(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+            SettingToggle(
+                title = "Match active model",
+                subtitle = "Use the model family's colours. ChatGPT white, Claude orange, Gemini rainbow, DeepSeek blue and greens for open models.",
+                checked = settings.followModel,
+                accent = accent,
+                onChange = { onChange(settings.copy(followModel = it)) }
+            )
+            GlassDivider()
+            Column(Modifier.padding(vertical = 14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().alpha(if (settings.followModel) 0.45f else 1f),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OverlaySettings.ACCENTS.forEach { argb ->
+                        val selected = argb == settings.accentArgb
+                        val swatchShape = PillShape
                         Box(
-                            Modifier
-                                .fillMaxSize()
+                            modifier = Modifier
+                                .size(42.dp)
                                 .clip(swatchShape)
-                                .background(Color(argb))
-                        )
+                                .then(
+                                    if (selected) Modifier.border(2.dp, Color.White, swatchShape)
+                                    else Modifier.border(1.dp, Color(0x26FFFFFF), swatchShape)
+                                )
+                                .clickable {
+                                    onChange(
+                                        settings.copy(
+                                            accentArgb = argb,
+                                            followModel = false
+                                        )
+                                    )
+                                }
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(swatchShape)
+                                    .background(Color(argb))
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = if (settings.followModel) {
+                        "Following ${palette.label}. Tap a swatch to override it with your own accent."
+                    } else {
+                        "Custom accent. Turn on Match active model to follow the provider again."
+                    },
+                    color = Muted,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Used for the status label, send button and slider fill on the console.",
-                color = Muted,
-                fontFamily = SpaceGrotesk,
-                fontSize = 12.sp,
-                lineHeight = 17.sp
-            )
         }
 
         Spacer(Modifier.height(22.dp))
@@ -218,15 +243,19 @@ fun OverlayTab(
     }
 }
 
+private fun effectiveAccent(settings: OverlaySettings, palette: ModelPalette): Color =
+    if (settings.followModel) Color(palette.primary) else Color(settings.accentArgb)
+
 @Composable
-private fun OverlayPreview(settings: OverlaySettings) {
-    val accent = Color(settings.accentArgb)
+private fun OverlayPreview(settings: OverlaySettings, palette: ModelPalette) {
+    val accent = effectiveAccent(settings, palette)
     val shape = RoundedCornerShape(settings.cornerDp.dp)
     val alpha = settings.opacityPercent / 100f
+    val tintColors = if (settings.followModel) palette.composeColors() else listOf(accent, accent)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(162.dp)
+            .height(168.dp)
             .clip(shape)
             .background(
                 Brush.verticalGradient(
@@ -241,7 +270,12 @@ private fun OverlayPreview(settings: OverlaySettings) {
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(RoundedCornerShape(3.dp)).background(accent))
+                GooeyPlus(
+                    palette = palette,
+                    animated = true,
+                    revealKey = palette.id,
+                    modifier = Modifier.size(22.dp)
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "AGENT STUDIO",
@@ -257,7 +291,8 @@ private fun OverlayPreview(settings: OverlaySettings) {
                     fontFamily = JetBrainsMono,
                     fontWeight = FontWeight.Bold,
                     fontSize = 9.sp,
-                    letterSpacing = 0.8.sp
+                    letterSpacing = 0.8.sp,
+                    maxLines = 1
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -276,22 +311,42 @@ private fun OverlayPreview(settings: OverlaySettings) {
                 lineHeight = 21.sp
             )
             Spacer(Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0x1FFFFFFF))
-                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 13.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = "Type a command…",
-                    color = SoftText,
-                    fontFamily = SpaceGrotesk,
-                    fontSize = 14.sp
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x1FFFFFFF))
+                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = "Type a command…",
+                        color = SoftText,
+                        fontFamily = SpaceGrotesk,
+                        fontSize = 14.sp
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.horizontalGradient(tintColors))
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "SEND",
+                        color = Color(palette.onPrimary).takeIf { settings.followModel } ?: Color.White,
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.8.sp
+                    )
+                }
             }
         }
     }

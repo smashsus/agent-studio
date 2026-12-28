@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PromptTab() {
     val context = LocalContext.current
+    val accent = LocalAccent.current
     var copied by remember { mutableStateOf(false) }
 
     LaunchedEffect(copied) {
@@ -161,7 +162,7 @@ private fun LoopRow(number: String, title: String, body: String) {
     ) {
         Text(
             text = number,
-            color = Accent,
+            color = accent,
             fontFamily = JetBrainsMono,
             fontWeight = FontWeight.Bold,
             fontSize = 10.sp,
@@ -196,7 +197,7 @@ private fun BulletRow(text: String) {
                 .width(6.dp)
                 .height(6.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Accent)
+                 .background(accent)
         )
         Spacer(Modifier.width(10.dp))
         Text(

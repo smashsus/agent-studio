@@ -130,7 +130,7 @@ fun TagButton(
     modifier: Modifier = Modifier,
     filled: Boolean = false,
     danger: Boolean = false,
-    accent: Color = Accent,
+    accent: Color = LocalAccent.current,
     enabled: Boolean = true
 ) {
     val shape = RoundedCornerShape(13.dp)
@@ -143,7 +143,7 @@ fun TagButton(
     val foreground = when {
         !enabled -> Muted.copy(alpha = 0.6f)
         danger -> Danger
-        filled -> OnAccent
+        filled -> LocalOnAccent.current
         else -> InkText
     }
     Box(
@@ -176,13 +176,13 @@ fun GlassButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     prominent: Boolean = false,
-    accent: Color = Accent,
+    accent: Color = LocalAccent.current,
     enabled: Boolean = true
 ) {
     val shape = RoundedCornerShape(18.dp)
     val foreground = when {
         !enabled -> Muted.copy(alpha = 0.6f)
-        prominent -> OnAccent
+        prominent -> LocalOnAccent.current
         else -> InkText
     }
     Box(
@@ -432,7 +432,7 @@ fun GlassSwitch(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color = Accent
+    accent: Color = LocalAccent.current
 ) {
     Box(
         modifier = modifier
@@ -487,7 +487,7 @@ fun GlassField(
                 fontFamily = typeface,
                 fontSize = if (mono) 14.sp else 15.sp
             ),
-            cursorBrush = SolidColor(Accent),
+            cursorBrush = SolidColor(LocalAccent.current),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),

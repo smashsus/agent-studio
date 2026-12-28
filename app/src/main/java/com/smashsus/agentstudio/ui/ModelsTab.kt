@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -35,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smashsus.agentstudio.data.AgentStore
+import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.Provider
 import com.smashsus.agentstudio.net.EndpointUrls
 import java.util.UUID
@@ -214,8 +218,27 @@ private fun ProviderCard(
     onDelete: () -> Unit
 ) {
     var confirming by remember(provider.id) { mutableStateOf(false) }
+    val palette = remember(provider.model, provider.baseUrl) {
+        ModelPalette.forModel(provider.model, provider.baseUrl)
+    }
     GlassCard(shape = RoundedCornerShape(26.dp), padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(PillShape)
+                    .background(Color(palette.primary).copy(alpha = 0.16f))
+                    .border(1.dp, Color(palette.primary).copy(alpha = 0.4f), PillShape),
+                contentAlignment = Alignment.Center
+            ) {
+                GooeyPlus(
+                    palette = palette,
+                    animated = active,
+                    revealKey = "${provider.id}:${palette.id}",
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = provider.displayName,
@@ -235,8 +258,8 @@ private fun ProviderCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = provider.host ?: provider.baseUrl.ifBlank { "No endpoint" },
-                    color = Muted,
+                    text = "${palette.label} · ${provider.host ?: provider.baseUrl.ifBlank { "No endpoint" }}",
+                    color = Color(palette.primary),
                     fontFamily = JetBrainsMono,
                     fontSize = 11.sp,
                     maxLines = 1
@@ -326,7 +349,9 @@ private fun ProviderEditor(
             title = if (draft.id == null) "Add provider" else "Edit provider",
             onBack = onBack
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
+        PalettePreview(model = draft.model, baseUrl = draft.baseUrl)
+        Spacer(Modifier.height(14.dp))
 
         GlassCard(shape = RoundedCornerShape(28.dp), padding = PaddingValues(18.dp)) {
             GlassField(
@@ -394,5 +419,52 @@ private fun ProviderEditor(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(40.dp))
+    }
+}
+
+/** Shows which model palette the endpoint resolves to, updating as the model ID is typed. */
+@Composable
+private fun PalettePreview(model: String, baseUrl: String) {
+    val palette = remember(model, baseUrl) { ModelPalette.forModel(model, baseUrl) }
+    GlassCard(shape = RoundedCornerShape(24.dp), padding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GooeyPlus(
+                palette = palette,
+                animated = true,
+                revealKey = palette.id,
+                modifier = Modifier.size(44.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = palette.label,
+                    color = InkText,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "App and console tint themselves from this palette.",
+                    color = Muted,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            palette.colors.forEach { argb ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(PillShape)
+                        .background(Color(argb))
+                )
+            }
+        }
     }
 }

@@ -14,6 +14,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -22,11 +24,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import com.smashsus.agentstudio.R
+import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.OverlaySettings
 import kotlin.math.abs
 
 /**
- * Programmatic floating console with a glass look. It has three visual states:
+ * Programmatic floating console with a glass, model-tinted look. It has three visual states:
  *  - collapsed top bar (small footprint while the agent works),
  *  - expanded console (read progress, type a command),
  *  - typing mode (the overlay window becomes focusable so the keyboard can open).
@@ -36,7 +39,8 @@ import kotlin.math.abs
 class OverlayPanel(
     private val context: Context,
     private val callbacks: Callbacks,
-    initialSettings: OverlaySettings = OverlaySettings.DEFAULT
+    initialSettings: OverlaySettings = OverlaySettings.DEFAULT,
+    initialPalette: ModelPalette = ModelPalette.DEFAULT
 ) {
     interface Callbacks {
         fun onCollapseRequested()
@@ -57,10 +61,12 @@ class OverlayPanel(
         ?: Typeface.MONOSPACE
 
     private var appearance = initialSettings.sanitized()
+    private var palette = initialPalette
     private var currentStatus = "READY"
 
     private val card: LinearLayout
-    private val mark: View
+    private val sheen: View
+    private val mark: GooeyPlusView
     private val statusView: TextView
     private val collapsedDetail: TextView
     private val detailView: TextView
@@ -89,13 +95,16 @@ class OverlayPanel(
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
 
+        sheen = View(context)
+        card.addView(sheen, LinearLayout.LayoutParams(MATCH, dp(3)).apply { bottomMargin = dp(10) })
+
         headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(30)
         }
-        mark = View(context)
-        headerRow.addView(mark, LinearLayout.LayoutParams(dp(8), dp(8)))
+        mark = GooeyPlusView(context, initialPalette, dp(24))
+        headerRow.addView(mark, LinearLayout.LayoutParams(dp(24), dp(24)))
         val brand = label("AGENT STUDIO", 10f, mono, 0.16f).apply {
             setTextColor(MUTED)
         }
@@ -195,7 +204,6 @@ class OverlayPanel(
         inputButtons.addView(cancel, LinearLayout.LayoutParams(WRAP, WRAP))
         sendButton = label("SEND", 12f, mono, 0.08f).apply {
             setTypeface(Typeface.create(mono, Typeface.BOLD))
-            setTextColor(Color.parseColor("#14110C"))
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(10), dp(20), dp(10))
             setOnClickListener { submitTyping() }
@@ -216,37 +224,80 @@ class OverlayPanel(
         root.addView(card, FrameLayout.LayoutParams(MATCH, WRAP))
         view = root
 
-        applySettings(initialSettings)
+        applySettings(initialSettings, initialPalette)
         setupHeaderDrag()
         setCollapsed(false)
     }
 
-    fun applySettings(settings: OverlaySettings) {
+    fun applySettings(settings: OverlaySettings, nextPalette: ModelPalette = palette) {
         appearance = settings.sanitized()
+        palette = nextPalette
+        val accent = effectiveAccent()
         val alpha = appearance.opacityPercent * 255 / 100
-        card.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
+
+        val cardColors: IntArray = if (palette.rainbow) {
+            (palette.colors.map { tintArgb(it, 0.24f, alpha) } + Color.argb(alpha, 7, 9, 11)).toIntArray()
+        } else {
             intArrayOf(
-                Color.argb(alpha, 24, 28, 32),
-                Color.argb(alpha, 9, 11, 13)
+                tintArgb(accent, 0.28f, alpha),
+                tintArgb(palette.secondary, 0.15f, alpha),
+                Color.argb(alpha, 7, 9, 11)
             )
-        ).apply {
+        }
+        card.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, cardColors).apply {
             cornerRadius = dp(appearance.cornerDp).toFloat()
             setStroke(dp(1), Color.argb(0x47, 255, 255, 255))
         }
-        mark.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(3).toFloat()
-            setColor(appearance.accentArgb)
+
+        val sheenColors = if (palette.rainbow) {
+            palette.colors.toIntArray()
+        } else {
+            intArrayOf(palette.primary, palette.secondary, palette.tertiary)
         }
+        sheen.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, sheenColors).apply {
+            cornerRadius = dp(2).toFloat()
+        }
+
+        mark.setPalette(palette)
         statusView.setTextColor(statusColor(currentStatus))
         promptRow.background = roundedBox(FIELD_FILL, FIELD_STROKE)
-        editText.background = roundedBox(FIELD_FILL, appearance.accentArgb)
-        sendButton.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14).toFloat()
-            setColor(appearance.accentArgb)
+        editText.background = roundedBox(FIELD_FILL, accent)
+        val sendColors = if (palette.rainbow) {
+            palette.colors.toIntArray()
+        } else {
+            intArrayOf(palette.primary, palette.secondary)
         }
+        sendButton.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, sendColors).apply {
+            cornerRadius = dp(14).toFloat()
+        }
+        sendButton.setTextColor(onAccentColor(accent))
+    }
+
+    fun playOpenAnimation() {
+        view.alpha = 0f
+        view.scaleX = 0.88f
+        view.scaleY = 0.88f
+        view.translationY = -dp(14).toFloat()
+        view.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .translationY(0f)
+            .setDuration(380L)
+            .setInterpolator(DecelerateInterpolator(1.8f))
+            .start()
+    }
+
+    fun playCloseAnimation(onEnd: () -> Unit) {
+        view.animate()
+            .alpha(0f)
+            .scaleX(0.9f)
+            .scaleY(0.9f)
+            .translationY(-dp(10).toFloat())
+            .setDuration(150L)
+            .setInterpolator(AccelerateInterpolator())
+            .withEndAction(onEnd)
+            .start()
     }
 
     fun setCollapsed(collapsed: Boolean) {
@@ -394,15 +445,30 @@ class OverlayPanel(
         val status = statusView.text.toString().lowercase()
         return when (status) {
             "done", "error" -> status.replaceFirstChar { it.uppercase() }
-            else -> "$status · ${lastDetail.replace('\n', ' ')}"
+            else -> "$status: ${lastDetail.replace('\n', ' ')}"
         }
     }
+
+    private fun effectiveAccent(): Int =
+        if (appearance.followModel) palette.primary else appearance.accentArgb
 
     private fun statusColor(status: String): Int = when (status.uppercase()) {
         "RETRYING" -> WARN
         "DONE" -> SUCCESS
         "ERROR" -> ERROR
-        else -> appearance.accentArgb
+        else -> effectiveAccent()
+    }
+
+    private fun onAccentColor(accent: Int): Int {
+        if (palette.rainbow) return Color.WHITE
+        return if (Color.luminance(accent) > 0.26f) Color.parseColor("#14110C") else Color.WHITE
+    }
+
+    private fun tintArgb(color: Int, amount: Float, alpha: Int): Int {
+        val r = Color.red(color) * amount + 14f * (1f - amount)
+        val g = Color.green(color) * amount + 17f * (1f - amount)
+        val b = Color.blue(color) * amount + 20f * (1f - amount)
+        return Color.argb(alpha, r.toInt().coerceIn(0, 255), g.toInt().coerceIn(0, 255), b.toInt().coerceIn(0, 255))
     }
 
     private fun label(text: String, sp: Float, face: Typeface, letterSpacing: Float): TextView =

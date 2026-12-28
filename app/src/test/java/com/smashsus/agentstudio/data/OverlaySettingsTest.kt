@@ -30,5 +30,14 @@ class OverlaySettingsTest {
     @Test
     fun defaultsAreAlreadyValid() {
         assertEquals(OverlaySettings.DEFAULT, OverlaySettings.DEFAULT.sanitized())
+        assertEquals(true, OverlaySettings.DEFAULT.followModel)
+    }
+
+    @Test
+    fun manualAccentModeSurvivesSanitizing() {
+        val clean = OverlaySettings(accentArgb = 0xFF59D6A6.toInt(), followModel = false).sanitized()
+
+        assertEquals(0xFF59D6A6.toInt(), clean.accentArgb)
+        assertEquals(false, clean.followModel)
     }
 }

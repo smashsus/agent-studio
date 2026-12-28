@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -19,6 +20,8 @@ import com.smashsus.agentstudio.MainActivity
 import com.smashsus.agentstudio.R
 import com.smashsus.agentstudio.agent.AgentEngine
 import com.smashsus.agentstudio.agent.AgentListener
+import com.smashsus.agentstudio.data.AgentStore
+import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.OverlaySettings
 import com.smashsus.agentstudio.data.OverlaySettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +46,7 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
     private var typing = false
     private var collapsed = false
     private var settings = OverlaySettings.DEFAULT
+    private var palette = ModelPalette.DEFAULT
     private var dragRemX = 0f
     private var dragRemY = 0f
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -68,9 +72,15 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
         settingsStore = OverlaySettingsStore(this)
         settings = settingsStore.load()
         OverlayRuntime.setSettings(settings)
+        palette = runCatching {
+            AgentStore(applicationContext).activeProvider()?.let {
+                ModelPalette.forModel(it.model, it.baseUrl)
+            }
+        }.getOrNull() ?: ModelPalette.DEFAULT
+        OverlayRuntime.setPalette(palette)
 
         val width = panelWidthFor(settings)
-        val newPanel = OverlayPanel(this, this, settings)
+        val newPanel = OverlayPanel(this, this, settings, palette)
         val params = WindowManager.LayoutParams(
             width,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -96,9 +106,17 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
         }
         panel = newPanel
         layoutParams = params
+        newPanel.playOpenAnimation()
+        Toast.makeText(applicationContext, "Agent console opened", Toast.LENGTH_SHORT).show()
 
         serviceScope.launch {
             OverlayRuntime.settings.collect { next -> applySettings(next) }
+        }
+        serviceScope.launch {
+            OverlayRuntime.palette.collect { next ->
+                palette = next
+                panel?.applySettings(settings, next)
+            }
         }
     }
 
@@ -115,7 +133,10 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
     override fun onDestroy() {
         serviceScope.cancel()
         if (::engine.isInitialized) engine.destroy()
-        panel?.let { p -> runCatching { windowManager.removeView(p.view) } }
+        if (panel != null) {
+            panel?.let { p -> runCatching { windowManager.removeView(p.view) } }
+            Toast.makeText(applicationContext, "Agent console closed", Toast.LENGTH_SHORT).show()
+        }
         panel = null
         layoutParams = null
         OverlayRuntime.setRunning(false)
@@ -253,7 +274,7 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
         settings = next
         val currentPanel = panel ?: return
         val params = layoutParams ?: return
-        currentPanel.applySettings(next)
+        currentPanel.applySettings(next, palette)
         val width = if (collapsed && !typing) collapsedWidthFor(next) else panelWidthFor(next)
         params.width = width
         params.x = resolveX(next, width)

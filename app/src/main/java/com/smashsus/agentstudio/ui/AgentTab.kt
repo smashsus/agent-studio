@@ -51,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.smashsus.agentstudio.accessibility.AgentAccessibilityService
+import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.Provider
 import com.smashsus.agentstudio.overlay.AgentOverlayService
 
@@ -58,11 +59,17 @@ import com.smashsus.agentstudio.overlay.AgentOverlayService
 fun AgentTab(
     running: Boolean,
     activeProvider: Provider?,
+    palette: ModelPalette,
     onOpenModels: () -> Unit,
     onOpenOverlay: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val accent = LocalAccent.current
+    val onAccent = LocalOnAccent.current
+    val paletteStops = palette.composeColors()
+    val heroRevealKey = "${palette.id}:${activeProvider?.id}"
+
     var refreshTick by remember { mutableIntStateOf(0) }
     var pendingStart by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -173,20 +180,32 @@ fun AgentTab(
 
         GlassCard(shape = RoundedCornerShape(30.dp), padding = PaddingValues(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "ON-DEVICE · SCREEN CONTROL",
-                    color = Muted,
-                    fontFamily = JetBrainsMono,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.2.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .clip(PillShape)
-                        .background(if (running) Success else Accent)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "ON-DEVICE SCREEN CONTROL",
+                        color = Muted,
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.2.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "PALETTE ${palette.label.uppercase()}",
+                        color = accent,
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.0.sp,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                GooeyPlus(
+                    palette = palette,
+                    animated = true,
+                    revealKey = heroRevealKey,
+                    modifier = Modifier.size(46.dp)
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -216,7 +235,7 @@ fun AgentTab(
                     .clip(buttonShape)
                     .then(
                         if (running) Modifier.background(Color(0x26FFFFFF))
-                        else Modifier.background(Brush.horizontalGradient(listOf(Accent, Color(0xFFFF8A4C))))
+                        else Modifier.background(Brush.horizontalGradient(paletteStops))
                     )
                     .then(if (running) Modifier.border(1.dp, Color(0x47FFFFFF), buttonShape) else Modifier)
                     .clickable(onClick = onStartOrStop),
@@ -229,7 +248,7 @@ fun AgentTab(
                     }
                     Text(
                         text = if (running) "Stop agent" else "Start agent",
-                        color = if (running) InkText else OnAccent,
+                        color = if (running) InkText else onAccent,
                         fontFamily = SpaceGrotesk,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
@@ -376,7 +395,7 @@ private fun SetupRow(
     ) {
         Text(
             text = number,
-            color = if (active) Success else Accent,
+            color = if (active) Success else accent,
             fontFamily = JetBrainsMono,
             fontWeight = FontWeight.Bold,
             fontSize = 10.sp,

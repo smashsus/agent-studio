@@ -1,9 +1,8 @@
 <resources>
-    <string name="app_name">Skydive</string>
-    <string name="accessibility_service_description">Optional Skydive Live screen copilot. Activated only with explicit user consent to read visible non-password screen content and perform screen actions while Live is on.</string>
-    <string name="nav_chats">Chats</string>
-    <string name="nav_context">Context</string>
-    <string name="nav_skills">Skills</string>
-    <string name="nav_github">GitHub</string>
-    <string name="nav_settings">Settings</string>
+    <string name="app_name">Agent Studio</string>
+    <string name="accessibility_service_description">Lets Agent Studio read the visible screen and perform taps, scrolling and typing while you run a task. Password fields are skipped. Access is only used after you send a command.</string>
+    <string name="notification_channel_name">Agent overlay</string>
+    <string name="notification_channel_description">Keeps the Agent Studio console visible while the agent is active.</string>
+    <string name="notification_title">Agent Studio is on screen</string>
+    <string name="notification_text">Tap to return to the console, or stop the agent.</string>
 </resources>

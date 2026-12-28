@@ -66,19 +66,32 @@ object AgentPlanParser {
     }
 
     fun extractJsonObject(raw: String): String? {
-        var start = -1
+        var searchFrom = 0
+        while (searchFrom < raw.length) {
+            val start = raw.indexOf('{', searchFrom)
+            if (start < 0) return null
+            val end = matchingBrace(raw, start)
+            if (end < 0) {
+                // An unfinished object cannot be used, but a later complete one still might be.
+                searchFrom = start + 1
+                continue
+            }
+            val candidate = raw.substring(start, end + 1)
+            val parsed = runCatching { JSONObject(candidate) }.getOrNull()
+            if (parsed != null && (parsed.has("actions") || parsed.has("done") || parsed.has("thinking"))) {
+                return candidate
+            }
+            searchFrom = start + 1
+        }
+        return null
+    }
+
+    private fun matchingBrace(raw: String, start: Int): Int {
         var depth = 0
         var inString = false
         var escaped = false
-        for (i in raw.indices) {
+        for (i in start until raw.length) {
             val c = raw[i]
-            if (start < 0) {
-                if (c == '{') {
-                    start = i
-                    depth = 1
-                }
-                continue
-            }
             if (inString) {
                 when {
                     escaped -> escaped = false
@@ -92,11 +105,11 @@ object AgentPlanParser {
                 '{' -> depth++
                 '}' -> {
                     depth--
-                    if (depth == 0) return raw.substring(start, i + 1)
+                    if (depth == 0) return i
                 }
             }
         }
-        return null
+        return -1
     }
 
     private fun parseAction(obj: JSONObject): AgentAction? {

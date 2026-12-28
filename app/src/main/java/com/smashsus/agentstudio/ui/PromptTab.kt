@@ -156,6 +156,7 @@ fun PromptTab() {
 
 @Composable
 private fun LoopRow(number: String, title: String, body: String) {
+    val accent = LocalAccent.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
         verticalAlignment = Alignment.Top
@@ -190,6 +191,7 @@ private fun LoopRow(number: String, title: String, body: String) {
 
 @Composable
 private fun BulletRow(text: String) {
+    val accent = LocalAccent.current
     Row(verticalAlignment = Alignment.Top) {
         Box(
             Modifier

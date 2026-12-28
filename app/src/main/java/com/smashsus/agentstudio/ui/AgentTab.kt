@@ -389,6 +389,7 @@ private fun SetupRow(
     actionLabel: String,
     onClick: () -> Unit
 ) {
+    val accent = LocalAccent.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -99,7 +100,7 @@ fun GooeyPlus(
 
         scale(scale = 0.82f + 0.18f * t, pivot = Offset(cx, cy)) {
             val shape = Path().apply {
-                fillType = Path.FillType.NON_ZERO
+                fillType = PathFillType.NonZero
                 val corner = CornerRadius(halfArm * 0.8f, halfArm * 0.8f)
                 addRoundRect(
                     RoundRect(cx - armLength, cy - halfArm, cx + armLength, cy + halfArm, corner)

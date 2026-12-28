@@ -100,7 +100,7 @@ class GooeyPlusView(
         canvas.drawCircle(cx - cos(angle) * orbitX, cy - sin(angle) * orbitY, dotRadius * 0.82f, droplet)
 
         shape.reset()
-        shape.fillType = Path.FillType.NON_ZERO
+        shape.fillType = Path.FillType.WINDING
         val corner = halfArm * 0.8f
         rect.set(cx - armLength, cy - halfArm, cx + armLength, cy + halfArm)
         shape.addRoundRect(rect, corner, corner, Path.Direction.CW)

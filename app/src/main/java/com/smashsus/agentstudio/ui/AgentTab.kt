@@ -311,7 +311,7 @@ fun AgentTab(
                 title = "Model provider",
                 subtitle = when {
                     active == null -> "No provider saved yet. Add an OpenAI-compatible endpoint."
-                    active.isComplete -> "${active.displayName} · ${active.model}"
+                    active.isComplete -> "${active.displayName} / ${active.model}"
                     else -> "${active.displayName} is missing its endpoint, model or key."
                 },
                 active = modelReady,

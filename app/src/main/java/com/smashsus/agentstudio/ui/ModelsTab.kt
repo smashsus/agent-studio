@@ -258,7 +258,7 @@ private fun ProviderCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${palette.label} · ${provider.host ?: provider.baseUrl.ifBlank { "No endpoint" }}",
+                    text = "${palette.label} / ${provider.host ?: provider.baseUrl.ifBlank { "No endpoint" }}",
                     color = Color(palette.primary),
                     fontFamily = JetBrainsMono,
                     fontSize = 11.sp,

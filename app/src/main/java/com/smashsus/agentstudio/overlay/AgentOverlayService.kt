@@ -19,6 +19,14 @@ import com.smashsus.agentstudio.MainActivity
 import com.smashsus.agentstudio.R
 import com.smashsus.agentstudio.agent.AgentEngine
 import com.smashsus.agentstudio.agent.AgentListener
+import com.smashsus.agentstudio.data.OverlaySettings
+import com.smashsus.agentstudio.data.OverlaySettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 /**
  * Hosts the floating console and keeps the agent alive while the user switches between apps.
@@ -29,15 +37,25 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
 
     private lateinit var windowManager: WindowManager
     private lateinit var engine: AgentEngine
+    private lateinit var settingsStore: OverlaySettingsStore
     private var panel: OverlayPanel? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var typing = false
+    private var collapsed = false
+    private var settings = OverlaySettings.DEFAULT
+    private var dragRemX = 0f
+    private var dragRemY = 0f
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val density: Float get() = resources.displayMetrics.density
-    private val panelWidth: Int
-        get() = minOf(dp(360), resources.displayMetrics.widthPixels - dp(12)).coerceAtLeast(dp(240))
-    private val collapsedWidth: Int
-        get() = minOf(panelWidth, dp(308))
+    private val screenWidth: Int get() = resources.displayMetrics.widthPixels
+    private val screenHeight: Int get() = resources.displayMetrics.heightPixels
+
+    private fun panelWidthFor(s: OverlaySettings): Int =
+        minOf(dp(s.widthDp), screenWidth - dp(12)).coerceAtLeast(dp(200))
+
+    private fun collapsedWidthFor(s: OverlaySettings): Int =
+        minOf(dp(s.widthDp), dp(308), screenWidth - dp(12)).coerceAtLeast(dp(200))
 
     override fun onCreate() {
         super.onCreate()
@@ -47,10 +65,14 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
 
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         engine = AgentEngine(applicationContext, this)
+        settingsStore = OverlaySettingsStore(this)
+        settings = settingsStore.load()
+        OverlayRuntime.setSettings(settings)
 
-        val newPanel = OverlayPanel(this, this)
+        val width = panelWidthFor(settings)
+        val newPanel = OverlayPanel(this, this, settings)
         val params = WindowManager.LayoutParams(
-            panelWidth,
+            width,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -58,8 +80,9 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = statusBarHeight() + dp(6)
+            gravity = Gravity.TOP or Gravity.START
+            x = resolveX(settings, width)
+            y = resolveY(settings)
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
         }
@@ -73,6 +96,10 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
         }
         panel = newPanel
         layoutParams = params
+
+        serviceScope.launch {
+            OverlayRuntime.settings.collect { next -> applySettings(next) }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -86,6 +113,7 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        serviceScope.cancel()
         if (::engine.isInitialized) engine.destroy()
         panel?.let { p -> runCatching { windowManager.removeView(p.view) } }
         panel = null
@@ -98,18 +126,20 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
     // ---- OverlayPanel.Callbacks ----
 
     override fun onCollapseRequested() {
+        collapsed = true
         panel?.setCollapsed(true)
-        resize(collapsedWidth)
+        resize(collapsedWidthFor(settings))
     }
 
     override fun onExpandRequested() {
+        collapsed = false
         panel?.setCollapsed(false)
-        resize(panelWidth)
+        resize(panelWidthFor(settings))
     }
 
     override fun onTypingChanged(typing: Boolean) {
         this.typing = typing
-        resize(panelWidth)
+        resize(panelWidthFor(settings))
         val params = layoutParams ?: return
         if (typing) {
             params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
@@ -128,14 +158,49 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
         typing = false
         currentPanel.resetForNewCommand()
         currentPanel.showWorking("Starting", "Reading the current screen…")
-        currentPanel.setCollapsed(true)
-        resize(collapsedWidth)
+        if (settings.autoCollapse) {
+            collapsed = true
+            currentPanel.setCollapsed(true)
+            resize(collapsedWidthFor(settings))
+        } else {
+            collapsed = false
+            currentPanel.setCollapsed(false)
+            resize(panelWidthFor(settings))
+        }
         updateNotification("Working on: ${text.take(70)}")
         engine.submit(text)
     }
 
     override fun onCloseRequested() {
         stopSelf()
+    }
+
+    override fun onDragBy(dx: Float, dy: Float) {
+        val params = layoutParams ?: return
+        val view = panel?.view ?: return
+        dragRemX += dx
+        dragRemY += dy
+        val stepX = dragRemX.toInt()
+        val stepY = dragRemY.toInt()
+        if (stepX == 0 && stepY == 0) return
+        dragRemX -= stepX
+        dragRemY -= stepY
+        val maxX = (screenWidth - params.width).coerceAtLeast(0)
+        val maxY = (screenHeight - dp(56)).coerceAtLeast(0)
+        params.x = (params.x + stepX).coerceIn(0, maxX)
+        params.y = (params.y + stepY).coerceIn(0, maxY)
+        runCatching { windowManager.updateViewLayout(view, params) }
+    }
+
+    override fun onDragEnd() {
+        dragRemX = 0f
+        dragRemY = 0f
+        val params = layoutParams ?: return
+        val next = settings.copy(offsetX = params.x, offsetY = params.y)
+        if (next != settings) {
+            settingsStore.save(next)
+            OverlayRuntime.setSettings(next)
+        }
     }
 
     // ---- AgentListener ----
@@ -159,25 +224,50 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
     }
 
     private fun expandAndShow() {
+        collapsed = false
         panel?.setCollapsed(false)
-        resize(panelWidth)
+        resize(panelWidthFor(settings))
         updateNotification(getString(R.string.notification_text))
+    }
+
+    // ---- geometry & appearance ----
+
+    private fun resolveX(s: OverlaySettings, width: Int): Int {
+        val maxX = (screenWidth - width).coerceAtLeast(0)
+        return if (s.offsetX >= 0) s.offsetX.coerceIn(0, maxX) else (maxX / 2)
+    }
+
+    private fun resolveY(s: OverlaySettings): Int {
+        val maxY = (screenHeight - dp(56)).coerceAtLeast(0)
+        return if (s.offsetY >= 0) {
+            s.offsetY.coerceIn(0, maxY)
+        } else if (s.startAtBottom) {
+            (screenHeight - dp(330)).coerceAtLeast(statusBarHeight() + dp(8)).coerceAtMost(maxY)
+        } else {
+            (statusBarHeight() + dp(6)).coerceAtMost(maxY)
+        }
+    }
+
+    private fun applySettings(raw: OverlaySettings) {
+        val next = raw.sanitized()
+        settings = next
+        val currentPanel = panel ?: return
+        val params = layoutParams ?: return
+        currentPanel.applySettings(next)
+        val width = if (collapsed && !typing) collapsedWidthFor(next) else panelWidthFor(next)
+        params.width = width
+        params.x = resolveX(next, width)
+        params.y = resolveY(next)
+        runCatching { windowManager.updateViewLayout(currentPanel.view, params) }
     }
 
     private fun resize(width: Int) {
         val params = layoutParams ?: return
         val view = panel?.view ?: return
-        if (params.width == width) return
+        val maxX = (screenWidth - width).coerceAtLeast(0)
         params.width = width
+        params.x = params.x.coerceIn(0, maxX)
         runCatching { windowManager.updateViewLayout(view, params) }
-    }
-
-    private fun applyIdleFlags() {
-        val params = layoutParams ?: return
-        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-        runCatching { windowManager.updateViewLayout(panel?.view ?: return, params) }
     }
 
     private fun statusBarHeight(): Int {
@@ -186,6 +276,8 @@ class AgentOverlayService : Service(), OverlayPanel.Callbacks, AgentListener {
     }
 
     private fun dp(value: Int): Int = (value * density).toInt().coerceAtLeast(1)
+
+    // ---- notification ----
 
     private fun createNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java)

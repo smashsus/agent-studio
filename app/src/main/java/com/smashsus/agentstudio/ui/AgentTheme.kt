@@ -12,16 +12,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.smashsus.agentstudio.R
 
-val Ink = Color(0xFF0B0D0F)
-val Panel = Color(0xFF121619)
-val PanelRaised = Color(0xFF1B2024)
-val Border = Color(0xFF2C353A)
-val BorderBright = Color(0xFF3D484E)
-val InkText = Color(0xFFF3F0E8)
-val SoftText = Color(0xFFB9C2C4)
-val Muted = Color(0xFF8A969A)
+val Ink = Color(0xFF07090B)
+val InkText = Color(0xFFF5F2EA)
+val SoftText = Color(0xFFC3CBCB)
+val Muted = Color(0xFF98A3A6)
 val Accent = Color(0xFFFF6B35)
-val OnAccent = Color(0xFF1B0B04)
+val OnAccent = Color(0xFF1A0C05)
 val Success = Color(0xFF8BD450)
 val Warn = Color(0xFFF2C14E)
 val Danger = Color(0xFFFF6B6B)
@@ -35,11 +31,11 @@ private val AgentColors = darkColorScheme(
     secondary = Success,
     background = Ink,
     onBackground = InkText,
-    surface = Panel,
+    surface = Color(0xFF121619),
     onSurface = InkText,
-    surfaceVariant = PanelRaised,
+    surfaceVariant = Color(0xFF1B2024),
     onSurfaceVariant = SoftText,
-    outline = Border,
+    outline = Color(0xFF3D484E),
     error = Danger
 )
 

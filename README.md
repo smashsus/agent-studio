@@ -15,23 +15,37 @@
 - **Reads the screen as a compact accessibility tree.** Every visible control gets a numbered ID, its text, type, state, bounds and supported actions. Password fields are skipped.
 - **Acts through a small, fixed action set.** Tap, long-press, type, submit, scroll, Back, Home, Recents, Notifications, open an installed app, open a URL and wait. The model returns JSON; it never runs code on the phone.
 - **Batches safe moves, then re-reads the screen.** For example: tap a search box, type a query, submit it. Screen-changing actions such as scroll, Back, Home or opening an app end the batch so the next decision uses fresh node IDs.
-- **Stays out of the way.** A floating console shows status and recent actions, collapses to a slim top bar while the agent works, and only takes keyboard focus while you are typing a command.
+- **Stores multiple providers.** Keep any number of OpenAI-compatible endpoints (OpenAI, OpenRouter, a local Ollama/llama.cpp server, a proxy) on-device, name them, edit them, and switch the active one with one tap. API keys are encrypted individually with Android Keystore AES-GCM.
+- **Lets you customise the floating console.** Width, opacity, corner radius, accent colour, auto-collapse while working, start-at-bottom, and drag-anywhere positioning — all with a live preview and applied to the running overlay without restarting it.
+- **Shows the exact system prompt.** The **Prompt** tab displays the full system message sent before every step, with a copy button, the step and memory limits, the action loop and the privacy boundaries.
+- **Stays out of the way.** A floating glass console shows status and recent actions, collapses to a slim top bar while the agent works, and only takes keyboard focus while you are typing a command.
 - **Stops when you say so.** Press `×` on the console, use **Stop agent** in the notification, or press **Stop agent** in the app. Sending a new command while one is running cancels the old run and starts fresh.
 
 ### First release scope
 
-This first APK is **screen control with text commands**. Voice input, local speech recognition, screenshots/vision and subscription-CLI sign-in are not included yet.
+This APK is **screen control with text commands**. Voice input, local speech recognition, screenshots/vision and subscription-CLI sign-in are not included yet.
+
+## Interface
+
+The app uses a glass-and-ambient-gradient visual language inspired by [Square](https://github.com/Lelonio/Square): frosted translucent cards over a dynamic colour backdrop that shifts per tab, a floating bottom dock, thin sliders with round white thumbs, colour swatches and tabbed pages.
+
+| Tab | What lives there |
+| --- | --- |
+| **Agent** | Start/Stop, setup checklist (Screen access, Display over other apps, active Model provider), console shortcut and safety note |
+| **Models** | Saved provider cards with Use / Edit / Delete, plus an add/edit page with validation |
+| **Overlay** | Live preview and controls for the floating console: size, shape, opacity, behaviour, position reset and accent swatches |
+| **Prompt** | Read-only view of the system prompt, copy button, loop explanation and limits |
 
 ## How it works
 
 ```
-Home (permissions + endpoint)  ->  floating console (command)  ->  AgentEngine
-                                                                     |
-                     model endpoint  <-  prompt + screen tree  ->  JSON plan
-                                                                     |
-                     Accessibility service  <-  tap / type / scroll / global actions
-                                                                     |
-                     fresh screen tree  ->  next step ... until done or 12 steps
+Agent tab (permissions + active provider)  ->  floating console  ->  AgentEngine
+                                                                        |
+                        model endpoint  <-  prompt + screen tree  ->  JSON plan
+                                                                        |
+                        Accessibility service  <-  tap / type / scroll / global actions
+                                                                        |
+                        fresh screen tree  ->  next step ... until done or 12 steps
 ```
 
 The agent loop is a small Kotlin coroutine in `agent/AgentEngine.kt`. It keeps a bounded conversation (system prompt, original task, and the latest snapshots), retries once when a reply is not valid JSON, and stops after 12 steps or when the model marks the task done.
@@ -40,16 +54,24 @@ The agent loop is a small Kotlin coroutine in `agent/AgentEngine.kt`. It keeps a
 
 | Path | Responsibility |
 | --- | --- |
-| `app/src/main/java/com/smashsus/agentstudio/ui/` | Compose home screen: setup status, provider form, start/stop |
-| `.../overlay/AgentOverlayService.kt` | Foreground service, overlay window flags, notification, lifecycle |
-| `.../overlay/OverlayPanel.kt` | Programmatic floating console: collapsed bar, console, typing mode |
+| `app/src/main/java/com/smashsus/agentstudio/ui/HomeScreen.kt` | App shell: tab state, ambient backdrop, floating dock |
+| `.../ui/AgentTab.kt` | Start/Stop, permission launchers, setup checklist |
+| `.../ui/ModelsTab.kt` | Provider list, add/edit form, validation |
+| `.../ui/OverlayTab.kt` | Live overlay preview and customisation controls |
+| `.../ui/PromptTab.kt` | System prompt inspector and loop notes |
+| `.../ui/Glass.kt`, `AgentTheme.kt` | Glass components, sliders, fields, dock glyphs, theme |
+| `.../overlay/AgentOverlayService.kt` | Foreground service, window flags, drag/resize, live settings |
+| `.../overlay/OverlayPanel.kt` | Programmatic floating console: collapsed bar, console, typing mode, glass appearance |
+| `.../overlay/OverlayRuntime.kt` | Shared running state and live overlay settings flow |
 | `.../agent/AgentEngine.kt` | Snapshot → model → parse → act → snapshot loop |
 | `.../agent/AgentPrompt.kt` | System prompt, action reference and history trimming |
 | `.../agent/AgentPlan.kt` | JSON plan parser and action types |
 | `.../agent/ScreenSnapshot.kt` | Accessibility tree to compact model-readable text |
 | `.../accessibility/AgentAccessibilityService.kt` | Screen capture, gesture dispatch and node actions |
 | `.../net/OpenAiClient.kt` | OpenAI-compatible `/chat/completions` client |
-| `.../data/` | SharedPreferences config and Android Keystore-encrypted API key |
+| `.../data/Provider.kt`, `AgentStore.kt` | Multi-provider storage + JSON codec + legacy migration |
+| `.../data/OverlaySettings.kt`, `OverlaySettingsStore.kt` | Overlay customisation model and persistence |
+| `.../data/SecretVault.kt` | Android Keystore AES-GCM encryption for API keys |
 
 ## Requirements
 
@@ -61,13 +83,15 @@ The agent loop is a small Kotlin coroutine in `agent/AgentEngine.kt`. It keeps a
 
 1. Install the debug APK from the [GitHub Actions artifact](../../actions) for the latest `main` build (or build it yourself — see below).
 2. Open **Agent Studio**.
-3. **Screen access:** tap **Enable** and turn on Agent Studio under Android Accessibility settings. This lets it read visible controls and perform gestures. Password fields are excluded from snapshots.
-4. **Display over other apps:** tap **Allow** and grant the permission. This is required for the floating console.
-5. **Model connection:** enter the API endpoint (for example `https://api.openai.com/v1`), the model ID, and the API key. Tap **Save**. The key is encrypted with Android Keystore and is never placed in prompts.
-6. Tap **Start agent**. Allow notifications when asked (Android 13+) so the foreground console has a visible notification.
-7. The console appears over the screen. Tap **Type a command…**, enter something like `Open YouTube, search for lofi hip hop and play the first result`, and tap **Send**.
+3. Open the **Models** tab and tap **Add provider**. Enter the API endpoint (for example `https://api.openai.com/v1`), the model ID and the API key, optionally a name, and tap **Save provider**. Add more providers the same way and use **Use** to choose the active one. The key is encrypted with Android Keystore and is never placed in prompts.
+   - Upgrading from the single-provider build? Your saved endpoint is migrated automatically as **My provider**.
+4. Back on the **Agent** tab, tap **Enable** next to **Screen access** and turn on Agent Studio under Android Accessibility settings. Password fields are excluded from snapshots.
+5. Tap **Allow** next to **Display over other apps** and grant the permission. This is required for the floating console.
+6. Optional: open the **Overlay** tab to tune width, opacity, corner radius, accent colour, auto-collapse and start position. **Prompt** shows exactly what the model is told.
+7. Tap **Start agent**. Allow notifications when asked (Android 13+) so the foreground console has a visible notification.
+8. The console appears over the screen. Tap **Type a command…**, enter something like `Open YouTube, search for lofi hip hop and play the first result`, and tap **Send**.
 
-While the agent works, the console collapses to a top bar. Tap it to see the latest thought and action log; tap **MINIMIZE** to fold it again.
+While the agent works, the console collapses to a slim bar (unless you turned auto-collapse off). Drag the header with the six-dot grip to move it anywhere; the position is remembered. Tap the bar to see the latest thought and action log; tap **MINIMIZE** to fold it again.
 
 ## Build
 
@@ -87,7 +111,7 @@ The debug build uses `debug.keystore` at the repo root; CI generates one if it i
 
 ## Privacy and safety
 
-- Screen snapshots and commands are sent to the model endpoint you configure. The endpoint's own data handling terms apply.
+- Screen snapshots and commands are sent to the active model provider you configure. The endpoint's own data handling terms apply.
 - API keys are encrypted at rest with an Android Keystore AES-GCM key and sent only to the configured endpoint.
 - The accessibility service skips nodes marked as password fields. It does not read notifications or capture raw pixels.
 - The model is instructed not to enter payment details or confirm purchases, transfers, legal agreements or account deletion unless you explicitly asked for that exact action. That is a prompt-level guardrail, not a hard technical lock: review what the agent is doing and stop it if it goes off track.
@@ -96,4 +120,5 @@ The debug build uses `debug.keystore` at the repo root; CI generates one if it i
 ## Credits
 
 - Inspired by [BUADive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeell: a fast, local-first computer-use agent for desktop. Agent Studio brings the same DOM-first, act-and-recheck idea to Android's accessibility tree.
+- Interface direction inspired by [Square](https://github.com/Lelonio/Square): glass surfaces, ambient gradients, dock navigation and tactile sliders. No Square code is used.
 - Fonts: Space Grotesk and JetBrains Mono (SIL Open Font License).

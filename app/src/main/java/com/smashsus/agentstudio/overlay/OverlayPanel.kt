@@ -1,13 +1,18 @@
 package com.smashsus.agentstudio.overlay
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -17,16 +22,21 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import com.smashsus.agentstudio.R
+import com.smashsus.agentstudio.data.OverlaySettings
+import kotlin.math.abs
 
 /**
- * Programmatic overlay console. It has three visual states:
+ * Programmatic floating console with a glass look. It has three visual states:
  *  - collapsed top bar (small footprint while the agent works),
  *  - expanded console (read progress, type a command),
  *  - typing mode (the overlay window becomes focusable so the keyboard can open).
+ *
+ * The header doubles as a drag handle; position is owned by the service.
  */
 class OverlayPanel(
     private val context: Context,
-    private val callbacks: Callbacks
+    private val callbacks: Callbacks,
+    initialSettings: OverlaySettings = OverlaySettings.DEFAULT
 ) {
     interface Callbacks {
         fun onCollapseRequested()
@@ -34,15 +44,23 @@ class OverlayPanel(
         fun onTypingChanged(typing: Boolean)
         fun onSubmit(text: String)
         fun onCloseRequested()
+        fun onDragBy(dx: Float, dy: Float)
+        fun onDragEnd()
     }
 
     val view: View
     private val density = context.resources.displayMetrics.density
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val sans: Typeface = ResourcesCompat.getFont(context, R.font.space_grotesk)
         ?: Typeface.SANS_SERIF
     private val mono: Typeface = ResourcesCompat.getFont(context, R.font.jetbrains_mono)
         ?: Typeface.MONOSPACE
 
+    private var appearance = initialSettings.sanitized()
+    private var currentStatus = "READY"
+
+    private val card: LinearLayout
+    private val mark: View
     private val statusView: TextView
     private val collapsedDetail: TextView
     private val detailView: TextView
@@ -53,6 +71,7 @@ class OverlayPanel(
     private val editText: EditText
     private val minimizeRow: TextView
     private val headerRow: LinearLayout
+    private val sendButton: TextView
 
     private var collapsed = false
     private var typing = false
@@ -64,30 +83,18 @@ class OverlayPanel(
             setPadding(dp(6), dp(4), dp(6), dp(6))
             clipToPadding = false
         }
-        val card = LinearLayout(context).apply {
+        card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(22).toFloat()
-                setColor(Color.parseColor("#F50B0D0F"))
-                setStroke(dp(1), Color.parseColor("#3A4348"))
-            }
-            elevation = dp(14).toFloat()
+            elevation = dp(8).toFloat()
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
 
         headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(28)
+            minimumHeight = dp(30)
         }
-        val mark = View(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(3).toFloat()
-                setColor(ACCENT)
-            }
-        }
+        mark = View(context)
         headerRow.addView(mark, LinearLayout.LayoutParams(dp(8), dp(8)))
         val brand = label("AGENT STUDIO", 10f, mono, 0.16f).apply {
             setTextColor(MUTED)
@@ -95,7 +102,6 @@ class OverlayPanel(
         headerRow.addView(brand, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
         statusView = label("READY", 10f, mono, 0.10f).apply {
             setTypeface(Typeface.create(mono, Typeface.BOLD))
-            setTextColor(ACCENT)
         }
         headerRow.addView(statusView, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
         collapsedDetail = label("", 12f, sans, 0f).apply {
@@ -107,13 +113,17 @@ class OverlayPanel(
             collapsedDetail,
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(10) }
         )
+        val grip = GripView(context, dp(2), MUTED).apply {
+            contentDescription = "Drag to move the console"
+        }
+        headerRow.addView(grip, LinearLayout.LayoutParams(dp(18), dp(28)).apply { marginStart = dp(4) })
         val close = label("×", 20f, sans, 0f).apply {
             setTextColor(MUTED)
             gravity = Gravity.CENTER
             contentDescription = "Stop agent and close overlay"
             setOnClickListener { callbacks.onCloseRequested() }
         }
-        headerRow.addView(close, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(4) })
+        headerRow.addView(close, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(2) })
         card.addView(headerRow, LinearLayout.LayoutParams(MATCH, WRAP))
 
         expandedContent = LinearLayout(context).apply {
@@ -141,7 +151,6 @@ class OverlayPanel(
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(46)
             setPadding(dp(13), 0, dp(13), 0)
-            background = roundedBox(FIELD_BG, BORDER)
             setOnClickListener { beginTyping() }
         }
         expandedContent.addView(promptRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
@@ -156,7 +165,6 @@ class OverlayPanel(
             setTextColor(INK_TEXT)
             setHintTextColor(MUTED)
             hint = "Tell the agent what to do…"
-            background = roundedBox(FIELD_BG, ACCENT)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             minHeight = dp(46)
             maxLines = 3
@@ -185,19 +193,14 @@ class OverlayPanel(
             setOnClickListener { endTyping(clearText = false) }
         }
         inputButtons.addView(cancel, LinearLayout.LayoutParams(WRAP, WRAP))
-        val send = label("SEND", 12f, mono, 0.08f).apply {
+        sendButton = label("SEND", 12f, mono, 0.08f).apply {
             setTypeface(Typeface.create(mono, Typeface.BOLD))
-            setTextColor(Color.parseColor("#1B0B04"))
+            setTextColor(Color.parseColor("#14110C"))
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(10), dp(20), dp(10))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(12).toFloat()
-                setColor(ACCENT)
-            }
             setOnClickListener { submitTyping() }
         }
-        inputButtons.addView(send, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(4) })
+        inputButtons.addView(sendButton, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(4) })
         inputRow.addView(inputButtons, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
         expandedContent.addView(inputRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
 
@@ -213,10 +216,37 @@ class OverlayPanel(
         root.addView(card, FrameLayout.LayoutParams(MATCH, WRAP))
         view = root
 
-        headerRow.setOnClickListener {
-            if (collapsed && !typing) callbacks.onExpandRequested()
-        }
+        applySettings(initialSettings)
+        setupHeaderDrag()
         setCollapsed(false)
+    }
+
+    fun applySettings(settings: OverlaySettings) {
+        appearance = settings.sanitized()
+        val alpha = appearance.opacityPercent * 255 / 100
+        card.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.argb(alpha, 24, 28, 32),
+                Color.argb(alpha, 9, 11, 13)
+            )
+        ).apply {
+            cornerRadius = dp(appearance.cornerDp).toFloat()
+            setStroke(dp(1), Color.argb(0x47, 255, 255, 255))
+        }
+        mark.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(3).toFloat()
+            setColor(appearance.accentArgb)
+        }
+        statusView.setTextColor(statusColor(currentStatus))
+        promptRow.background = roundedBox(FIELD_FILL, FIELD_STROKE)
+        editText.background = roundedBox(FIELD_FILL, appearance.accentArgb)
+        sendButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(14).toFloat()
+            setColor(appearance.accentArgb)
+        }
     }
 
     fun setCollapsed(collapsed: Boolean) {
@@ -224,7 +254,6 @@ class OverlayPanel(
         expandedContent.visibility = if (collapsed) View.GONE else View.VISIBLE
         collapsedDetail.visibility = if (collapsed) View.VISIBLE else View.GONE
         if (collapsed) {
-            headerRow.isClickable = true
             collapsedDetail.text = buildCollapsedText()
         }
         headerRow.contentDescription = if (collapsed) "Expand Agent Studio console" else "Agent Studio"
@@ -232,6 +261,7 @@ class OverlayPanel(
 
     fun showWorking(status: String, detail: String) {
         lastDetail = detail
+        currentStatus = status
         statusView.text = status.uppercase()
         statusView.setTextColor(statusColor(status))
         detailView.text = detail
@@ -246,6 +276,7 @@ class OverlayPanel(
 
     fun showFinished(message: String) {
         lastDetail = message
+        currentStatus = "DONE"
         statusView.text = "DONE"
         statusView.setTextColor(SUCCESS)
         detailView.setTextColor(INK_TEXT)
@@ -255,6 +286,7 @@ class OverlayPanel(
 
     fun showFailed(message: String) {
         lastDetail = message
+        currentStatus = "ERROR"
         statusView.text = "ERROR"
         statusView.setTextColor(ERROR)
         detailView.setTextColor(INK_TEXT)
@@ -270,6 +302,53 @@ class OverlayPanel(
     }
 
     fun logCount(): Int = logCount
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupHeaderDrag() {
+        var downRawX = 0f
+        var downRawY = 0f
+        var lastRawX = 0f
+        var lastRawY = 0f
+        var dragging = false
+        headerRow.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    lastRawX = downRawX
+                    lastRawY = downRawY
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && (abs(event.rawX - downRawX) > touchSlop || abs(event.rawY - downRawY) > touchSlop)) {
+                        dragging = true
+                    }
+                    if (dragging) {
+                        callbacks.onDragBy(event.rawX - lastRawX, event.rawY - lastRawY)
+                        lastRawX = event.rawX
+                        lastRawY = event.rawY
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (dragging) {
+                        callbacks.onDragEnd()
+                    } else if (collapsed && !typing) {
+                        callbacks.onExpandRequested()
+                    }
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) callbacks.onDragEnd()
+                    dragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+    }
 
     private fun collapse() {
         if (typing) endTyping(clearText = false)
@@ -314,16 +393,16 @@ class OverlayPanel(
     private fun buildCollapsedText(): String {
         val status = statusView.text.toString().lowercase()
         return when (status) {
-            "done", "error" -> statusView.text.toString().lowercase().replaceFirstChar { it.uppercase() }
+            "done", "error" -> status.replaceFirstChar { it.uppercase() }
             else -> "$status · ${lastDetail.replace('\n', ' ')}"
         }
     }
 
     private fun statusColor(status: String): Int = when (status.uppercase()) {
-        "THINKING", "RETRYING" -> WARN
+        "RETRYING" -> WARN
         "DONE" -> SUCCESS
         "ERROR" -> ERROR
-        else -> ACCENT
+        else -> appearance.accentArgb
     }
 
     private fun label(text: String, sp: Float, face: Typeface, letterSpacing: Float): TextView =
@@ -345,19 +424,36 @@ class OverlayPanel(
 
     private fun dp(value: Int): Int = (value * density).toInt().coerceAtLeast(1)
 
+    /** Six-dot drag handle drawn without glyph or icon dependencies. */
+    private class GripView(context: Context, private val dotRadius: Int, dotColor: Int) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = dotColor
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val colX = floatArrayOf(width * 0.30f, width * 0.70f)
+            val rowY = floatArrayOf(height * 0.24f, height * 0.50f, height * 0.76f)
+            for (y in rowY) {
+                for (x in colX) {
+                    canvas.drawCircle(x, y, dotRadius.toFloat(), paint)
+                }
+            }
+        }
+    }
+
     private companion object {
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         const val DEFAULT_DETAIL = "Type a command and watch the agent work. Press × to stop."
 
-        val ACCENT = Color.parseColor("#FF6B35")
         val WARN = Color.parseColor("#F2C14E")
         val SUCCESS = Color.parseColor("#8BD450")
         val ERROR = Color.parseColor("#FF6B6B")
-        val INK_TEXT = Color.parseColor("#F3F0E8")
-        val SOFT_TEXT = Color.parseColor("#C5CCCD")
-        val MUTED = Color.parseColor("#95A0A4")
-        val FIELD_BG = Color.parseColor("#1B2024")
-        val BORDER = Color.parseColor("#313A3F")
+        val INK_TEXT = Color.parseColor("#F5F2EA")
+        val SOFT_TEXT = Color.parseColor("#C6CDCD")
+        val MUTED = Color.parseColor("#9AA5A8")
+        val FIELD_FILL = Color.argb(0x1F, 255, 255, 255)
+        val FIELD_STROKE = Color.argb(0x2E, 255, 255, 255)
     }
 }

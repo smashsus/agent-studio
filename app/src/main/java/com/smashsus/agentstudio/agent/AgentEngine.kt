@@ -74,7 +74,7 @@ class AgentEngine(
     private suspend fun runCommand(command: String) {
         val config = store.load()
         if (!config.isComplete) {
-            listener.onFailed("Add a model endpoint, model ID and API key on the Agent Studio home screen first.")
+            listener.onFailed("Add and activate a model provider in Agent Studio first.")
             return
         }
         if (!AgentAccessibilityService.isConnected()) {

@@ -107,9 +107,6 @@ class OpenAiClient {
                 call.cancel()
                 activeCall.compareAndSet(call, null)
             }
-            continuation.invokeOnCompletion {
-                if (activeCall.get() === call) activeCall.set(null)
-            }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
                     if (!continuation.isActive) return

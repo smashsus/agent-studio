@@ -68,7 +68,7 @@ class AgentEngine(
 
     fun destroy() {
         cancelCurrent()
-        scope.cancelChildren()
+        scope.coroutineContext.cancelChildren()
     }
 
     private suspend fun runCommand(command: String) {

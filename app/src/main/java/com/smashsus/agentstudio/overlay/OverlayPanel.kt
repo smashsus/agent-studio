@@ -89,16 +89,16 @@ class OverlayPanel(
             }
         }
         headerRow.addView(mark, LinearLayout.LayoutParams(dp(8), dp(8)))
-        val brand = label("AGENT STUDIO", 10f, MONO, 0.16f).apply {
+        val brand = label("AGENT STUDIO", 10f, mono, 0.16f).apply {
             setTextColor(MUTED)
         }
         headerRow.addView(brand, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
-        statusView = label("READY", 10f, MONO, 0.10f).apply {
+        statusView = label("READY", 10f, mono, 0.10f).apply {
             setTypeface(Typeface.create(mono, Typeface.BOLD))
             setTextColor(ACCENT)
         }
         headerRow.addView(statusView, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
-        collapsedDetail = label("", 12f, SANS, 0f).apply {
+        collapsedDetail = label("", 12f, sans, 0f).apply {
             setTextColor(SOFT_TEXT)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -107,7 +107,7 @@ class OverlayPanel(
             collapsedDetail,
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(10) }
         )
-        val close = label("×", 20f, SANS, 0f).apply {
+        val close = label("×", 20f, sans, 0f).apply {
             setTextColor(MUTED)
             gravity = Gravity.CENTER
             contentDescription = "Stop agent and close overlay"
@@ -119,7 +119,7 @@ class OverlayPanel(
         expandedContent = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
-        detailView = label(DEFAULT_DETAIL, 14f, SANS, 0f).apply {
+        detailView = label(DEFAULT_DETAIL, 14f, sans, 0f).apply {
             setTextColor(INK_TEXT)
             setLineSpacing(dp(2).toFloat(), 1f)
             maxLines = 5
@@ -127,7 +127,7 @@ class OverlayPanel(
         }
         expandedContent.addView(detailView, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
 
-        logView = label("", 10f, MONO, 0f).apply {
+        logView = label("", 10f, mono, 0f).apply {
             setTextColor(MUTED)
             setLineSpacing(dp(3).toFloat(), 1f)
             maxLines = 4
@@ -136,7 +136,7 @@ class OverlayPanel(
         }
         expandedContent.addView(logView, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
 
-        promptRow = label("Type a command…", 14f, SANS, 0f).apply {
+        promptRow = label("Type a command…", 14f, sans, 0f).apply {
             setTextColor(SOFT_TEXT)
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(46)
@@ -178,14 +178,14 @@ class OverlayPanel(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
         }
-        val cancel = label("Cancel", 12f, MONO, 0.06f).apply {
+        val cancel = label("Cancel", 12f, mono, 0.06f).apply {
             setTextColor(MUTED)
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener { endTyping(clearText = false) }
         }
         inputButtons.addView(cancel, LinearLayout.LayoutParams(WRAP, WRAP))
-        val send = label("SEND", 12f, MONO, 0.08f).apply {
+        val send = label("SEND", 12f, mono, 0.08f).apply {
             setTypeface(Typeface.create(mono, Typeface.BOLD))
             setTextColor(Color.parseColor("#1B0B04"))
             gravity = Gravity.CENTER
@@ -201,7 +201,7 @@ class OverlayPanel(
         inputRow.addView(inputButtons, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
         expandedContent.addView(inputRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
 
-        minimizeRow = label("MINIMIZE", 10f, MONO, 0.12f).apply {
+        minimizeRow = label("MINIMIZE", 10f, mono, 0.12f).apply {
             setTextColor(MUTED)
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(10), dp(8), dp(2))

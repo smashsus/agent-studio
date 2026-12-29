@@ -33,7 +33,7 @@ class AgentPromptTest {
     fun promptExplainsSnapshotFormatAndBatchRules() {
         assertTrue(prompt.contains("SNAPSHOT FORMAT"))
         assertTrue(prompt.contains("click, long (long-press), edit"))
-        assertTrue(prompt.contains("ends the batch"))
+        assertTrue(prompt.contains("end the batch"))
         assertTrue(prompt.contains("scroll, back, home, recents, notifications, open_app, open_url"))
     }
 

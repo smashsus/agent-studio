@@ -69,4 +69,35 @@ class ModelPaletteTest {
             assertTrue(palette.colors.size >= 2)
         }
     }
+
+    @Test
+    fun whiteBackgroundAccentsStayReadable() {
+        // OpenAI's near-white primary falls back to charcoal for ink, and to silver for fills.
+        assertEquals(ModelPalette.OPENAI.tertiary, ModelPalette.OPENAI.inkAccent)
+        assertEquals(ModelPalette.OPENAI.secondary, ModelPalette.OPENAI.surfaceColors.first())
+        assertTrue(ModelPalette.channelLuminance(ModelPalette.OPENAI.surfaceColors.first()) <= 0.72f)
+
+        // Brand primaries are darkened for text so they read on white.
+        assertEquals(0xFF2E66D0.toInt(), ModelPalette.GEMINI.inkAccent)
+        assertTrue(ModelPalette.channelLuminance(ModelPalette.ANTHROPIC.inkAccent) < ModelPalette.channelLuminance(ModelPalette.ANTHROPIC.primary))
+        assertTrue(ModelPalette.channelLuminance(ModelPalette.DEEPSEEK.inkAccent) < ModelPalette.channelLuminance(ModelPalette.DEEPSEEK.primary))
+        assertTrue(ModelPalette.channelLuminance(ModelPalette.COMMUNITY.inkAccent) < ModelPalette.channelLuminance(ModelPalette.COMMUNITY.primary))
+        assertEquals(ModelPalette.scaleRgb(ModelPalette.NEUTRAL.primary, 0.68f), ModelPalette.NEUTRAL.inkAccent)
+    }
+
+    @Test
+    fun noSurfaceFillIsInvisibleOnWhite() {
+        val all = listOf(
+            ModelPalette.OPENAI, ModelPalette.ANTHROPIC, ModelPalette.GEMINI, ModelPalette.DEEPSEEK,
+            ModelPalette.GROK, ModelPalette.LLAMA, ModelPalette.MISTRAL, ModelPalette.QWEN,
+            ModelPalette.GEMMA, ModelPalette.PHI, ModelPalette.GLM, ModelPalette.KIMI,
+            ModelPalette.COHERE, ModelPalette.COMMUNITY, ModelPalette.NEUTRAL
+        )
+        all.forEach { palette ->
+            val first = palette.surfaceColors.first()
+            assertTrue("${palette.id} fill is too light", ModelPalette.channelLuminance(first) <= 0.72f)
+            val ink = palette.inkAccent
+            assertTrue("${palette.id} ink is too light", ModelPalette.channelLuminance(ink) <= 0.50f)
+        }
+    }
 }

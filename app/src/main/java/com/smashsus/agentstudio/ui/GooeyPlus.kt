@@ -2,11 +2,6 @@ package com.smashsus.agentstudio.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -30,8 +25,11 @@ import kotlin.math.sin
 
 /**
  * Gooey Plus mark: a soft plus built from rounded arms and fillet circles, filled with the
- * model palette's gradient. Two droplets swing in and merge with the arms, and each new
- * [revealKey] replays the reveal (droplets fly in, plus springs up).
+ * model palette's gradient. Two droplets swing in and merge with the arms.
+ *
+ * The reveal is a one-shot [Animatable] — it ends after ~700 ms and then the Canvas is static,
+ * so nothing invalidates per frame while the app sits idle. That keeps startup and scrolling
+ * smooth in debug builds.
  */
 @Composable
 fun GooeyPlus(
@@ -40,25 +38,12 @@ fun GooeyPlus(
     animated: Boolean = true,
     revealKey: Any? = Unit
 ) {
-    val reveal = remember { Animatable(1f) }
-    LaunchedEffect(revealKey) {
-        reveal.snapTo(0f)
-        reveal.animateTo(1f, tween(durationMillis = 760, easing = FastOutSlowInEasing))
-    }
-    val drift: Float
+    val reveal = remember { Animatable(if (animated) 0f else 1f) }
     if (animated) {
-        val transition = rememberInfiniteTransition(label = "gooey-plus")
-        drift = transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 5200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "gooey-phase"
-        ).value
-    } else {
-        drift = 0.18f
+        LaunchedEffect(revealKey) {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(durationMillis = 700, easing = FastOutSlowInEasing))
+        }
     }
 
     val colors = palette.composeColors()
@@ -71,9 +56,8 @@ fun GooeyPlus(
         val cx = w / 2f
         val cy = h / 2f
         val twoPi = (2.0 * Math.PI).toFloat()
-        val breathe = 0.5f + 0.5f * sin(drift * twoPi * 2f)
-        val halfArm = side * (0.16f + 0.022f * breathe)
-        val armLength = side * (0.40f + 0.04f * breathe)
+        val halfArm = side * 0.17f
+        val armLength = side * 0.42f
         val fillet = halfArm * 0.62f
         val gradient = Brush.linearGradient(
             colors = colors,
@@ -81,22 +65,24 @@ fun GooeyPlus(
             end = Offset(w, h)
         )
 
-        val angle = drift * twoPi
+        val angle = 0.22f * twoPi
         val orbitX = side * (0.95f - 0.51f * t)
         val orbitY = side * (0.64f - 0.38f * t)
         val dropRadius = side * 0.058f * (0.45f + 0.55f * t)
-        drawCircle(
-            brush = gradient,
-            radius = dropRadius,
-            center = Offset(cx + cos(angle) * orbitX, cy + sin(angle) * orbitY),
-            alpha = t
-        )
-        drawCircle(
-            brush = gradient,
-            radius = dropRadius * 0.82f,
-            center = Offset(cx - cos(angle) * orbitX, cy - sin(angle) * orbitY),
-            alpha = t
-        )
+        if (t < 1f) {
+            drawCircle(
+                brush = gradient,
+                radius = dropRadius,
+                center = Offset(cx + cos(angle) * orbitX, cy + sin(angle) * orbitY),
+                alpha = t
+            )
+            drawCircle(
+                brush = gradient,
+                radius = dropRadius * 0.82f,
+                center = Offset(cx - cos(angle) * orbitX, cy - sin(angle) * orbitY),
+                alpha = t
+            )
+        }
 
         scale(scale = 0.82f + 0.18f * t, pivot = Offset(cx, cy)) {
             val shape = Path().apply {
@@ -121,14 +107,14 @@ fun GooeyPlus(
             drawPath(path = shape, brush = gradient, alpha = t)
             drawPath(
                 path = shape,
-                color = Color.White.copy(alpha = 0.42f * t),
+                color = Color.White.copy(alpha = 0.38f * t),
                 style = Stroke(
                     width = (side * 0.03f).coerceAtLeast(1f),
                     join = StrokeJoin.Round
                 )
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.55f * t),
+                color = Color.White.copy(alpha = 0.5f * t),
                 radius = side * 0.032f,
                 center = Offset(cx - halfArm * 0.25f, cy - armLength * 0.52f)
             )

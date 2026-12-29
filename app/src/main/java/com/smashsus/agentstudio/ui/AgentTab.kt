@@ -9,12 +9,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -166,7 +164,7 @@ fun AgentTab(
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 20.dp)
             .navigationBarsPadding()
     ) {
         Spacer(Modifier.height(14.dp))
@@ -176,205 +174,203 @@ fun AgentTab(
                 color = if (running) Success else Muted
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(22.dp))
 
-        GlassCard(shape = RoundedCornerShape(30.dp), padding = PaddingValues(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "ON-DEVICE SCREEN CONTROL",
-                        color = Muted,
-                        fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.2.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "PALETTE ${palette.label.uppercase()}",
-                        color = accent,
-                        fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.0.sp,
-                        maxLines = 1
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                GooeyPlus(
-                    palette = palette,
-                    animated = true,
-                    revealKey = heroRevealKey,
-                    modifier = Modifier.size(46.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "ON-DEVICE SCREEN CONTROL",
+                    color = Muted,
+                    fontFamily = JetBrainsMono,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.2.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "PALETTE ${palette.label.uppercase()}",
+                    color = accent,
+                    fontFamily = JetBrainsMono,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.0.sp,
+                    maxLines = 1
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "Tell your phone\nwhat to do.",
-                color = InkText,
-                fontFamily = SpaceGrotesk,
-                fontWeight = FontWeight.Bold,
-                fontSize = 36.sp,
-                lineHeight = 38.sp,
-                letterSpacing = (-1).sp
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Connect an OpenAI-compatible model. The agent reads the visible screen, decides the next move and operates apps through Android Accessibility.",
-                color = SoftText,
-                fontFamily = SpaceGrotesk,
-                fontSize = 14.sp,
-                lineHeight = 21.sp
-            )
-            Spacer(Modifier.height(18.dp))
-            val buttonShape = RoundedCornerShape(20.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(58.dp)
-                    .clip(buttonShape)
-                    .then(
-                        if (running) Modifier.background(Color(0x26FFFFFF))
-                        else Modifier.background(Brush.horizontalGradient(paletteStops))
-                    )
-                    .then(if (running) Modifier.border(1.dp, Color(0x47FFFFFF), buttonShape) else Modifier)
-                    .clickable(onClick = onStartOrStop),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (running) {
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Danger))
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Text(
-                        text = if (running) "Stop agent" else "Start agent",
-                        color = if (running) InkText else onAccent,
-                        fontFamily = SpaceGrotesk,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = if (running) {
-                    "The console is on your screen. Switch to any app, open the console and type a command."
-                } else {
-                    "Starts the floating console. Type a command there and the agent takes over from the first tap."
-                },
-                color = Muted,
-                fontFamily = SpaceGrotesk,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
+            Spacer(Modifier.width(10.dp))
+            GooeyPlus(
+                palette = palette,
+                animated = true,
+                revealKey = heroRevealKey,
+                modifier = Modifier.size(52.dp)
             )
         }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "Tell your phone\nwhat to do.",
+            color = InkText,
+            fontFamily = SpaceGrotesk,
+            fontWeight = FontWeight.Bold,
+            fontSize = 38.sp,
+            lineHeight = 40.sp,
+            letterSpacing = (-1.1).sp
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "Connect an OpenAI-compatible model. The agent reads the visible screen, decides the next move and operates apps through Android Accessibility.",
+            color = SoftText,
+            fontFamily = SpaceGrotesk,
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(20.dp))
+        val buttonShape = RoundedCornerShape(18.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .clip(buttonShape)
+                .background(
+                    if (running) SoftFill
+                    else Brush.horizontalGradient(paletteStops)
+                )
+                .clickable(onClick = onStartOrStop),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (running) {
+                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Danger))
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(
+                    text = if (running) "Stop agent" else "Start agent",
+                    color = if (running) InkText else onAccent,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = if (running) {
+                "The console is on your screen. Switch to any app, open the console and type a command."
+            } else {
+                "Starts the floating console. Type a command there and the agent takes over from the first tap."
+            },
+            color = Muted,
+            fontFamily = SpaceGrotesk,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         notice?.let { message ->
             Spacer(Modifier.height(12.dp))
             NoticeStrip(message)
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(26.dp))
+        GlassDivider()
+        Spacer(Modifier.height(22.dp))
         SectionLabel("SETUP", "$readyCount of 3 ready")
-        Spacer(Modifier.height(6.dp))
-        GlassCard(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            SetupRow(
-                number = "01",
-                title = "Screen access",
-                subtitle = if (screenAccess) {
-                    "Accessibility service is on. Password fields are skipped."
-                } else {
-                    "Reads visible controls and performs taps, typing and scrolling."
-                },
-                active = screenAccess,
-                actionLabel = if (screenAccess) "MANAGE" else "ENABLE",
-                onClick = { openAccessibility() }
-            )
-            GlassDivider()
-            SetupRow(
-                number = "02",
-                title = "Display over other apps",
-                subtitle = if (overlayAccess) {
-                    "The floating console can sit above the app being controlled."
-                } else {
-                    "Lets the console and command box stay visible over other apps."
-                },
-                active = overlayAccess,
-                actionLabel = if (overlayAccess) "MANAGE" else "ALLOW",
-                onClick = { openOverlaySettings() }
-            )
-            GlassDivider()
-            SetupRow(
-                number = "03",
-                title = "Model provider",
-                subtitle = when {
-                    active == null -> "No provider saved yet. Add an OpenAI-compatible endpoint."
-                    active.isComplete -> "${active.displayName} / ${active.model}"
-                    else -> "${active.displayName} is missing its endpoint, model or key."
-                },
-                active = modelReady,
-                actionLabel = if (modelReady) "MODELS" else "SET UP",
-                onClick = onOpenModels
-            )
-        }
+        Spacer(Modifier.height(8.dp))
+        SetupRow(
+            number = "01",
+            title = "Screen access",
+            subtitle = if (screenAccess) {
+                "Accessibility service is on. Password fields are skipped."
+            } else {
+                "Reads visible controls and performs taps, typing and scrolling."
+            },
+            active = screenAccess,
+            actionLabel = if (screenAccess) "MANAGE" else "ENABLE",
+            onClick = { openAccessibility() }
+        )
+        GlassDivider()
+        SetupRow(
+            number = "02",
+            title = "Display over other apps",
+            subtitle = if (overlayAccess) {
+                "The floating console can sit above the app being controlled."
+            } else {
+                "Lets the console and command box stay visible over other apps."
+            },
+            active = overlayAccess,
+            actionLabel = if (overlayAccess) "MANAGE" else "ALLOW",
+            onClick = { openOverlaySettings() }
+        )
+        GlassDivider()
+        SetupRow(
+            number = "03",
+            title = "Model provider",
+            subtitle = when {
+                active == null -> "No provider saved yet. Add an OpenAI-compatible endpoint."
+                active.isComplete -> "${active.displayName} / ${active.model}"
+                else -> "${active.displayName} is missing its endpoint, model or key."
+            },
+            active = modelReady,
+            actionLabel = if (modelReady) "MODELS" else "SET UP",
+            onClick = onOpenModels
+        )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(22.dp))
+        GlassDivider()
+        Spacer(Modifier.height(22.dp))
         SectionLabel("FLOATING CONSOLE")
-        Spacer(Modifier.height(6.dp))
-        GlassCard(padding = PaddingValues(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Look, size and position",
-                        color = InkText,
-                        fontFamily = SpaceGrotesk,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "Tune width, opacity, corner radius, accent color and auto-collapse.",
-                        color = Muted,
-                        fontFamily = SpaceGrotesk,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                TagButton(text = "CUSTOMIZE", onClick = onOpenOverlay)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Look, size and position",
+                    color = InkText,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "Tune width, opacity, corner radius, accent color and auto-collapse.",
+                    color = Muted,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
             }
+            Spacer(Modifier.width(10.dp))
+            TagButton(text = "CUSTOMIZE", onClick = onOpenOverlay)
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(22.dp))
+        GlassDivider()
+        Spacer(Modifier.height(22.dp))
         SectionLabel("WHAT IT CAN DO")
-        Spacer(Modifier.height(6.dp))
-        GlassCard {
-            Text(
-                text = "Tap and long-press controls, type into fields, submit searches, scroll, navigate Back / Home / Recents, open installed apps and launch links.",
-                color = SoftText,
-                fontFamily = SpaceGrotesk,
-                fontSize = 14.sp,
-                lineHeight = 21.sp
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                InfoChip("TAP")
-                InfoChip("TYPE")
-                InfoChip("SCROLL")
-                InfoChip("OPEN APP")
-            }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Tap and long-press controls, type into fields, submit searches, scroll, navigate Back / Home / Recents, open installed apps and launch links.",
+            color = SoftText,
+            fontFamily = SpaceGrotesk,
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            InfoChip("TAP")
+            InfoChip("TYPE")
+            InfoChip("SCROLL")
+            InfoChip("OPEN APP")
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(22.dp))
+        GlassDivider()
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "Screens and commands are sent to the provider you select. The agent can make mistakes; review its actions and stop it from the console, the notification or this screen.",
             color = Muted,
             fontFamily = SpaceGrotesk,
             fontSize = 12.sp,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(horizontal = 6.dp)
+            lineHeight = 18.sp
         )
         Spacer(Modifier.height(118.dp))
     }
@@ -391,7 +387,7 @@ private fun SetupRow(
 ) {
     val accent = LocalAccent.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

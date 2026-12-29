@@ -2,11 +2,9 @@ package com.smashsus.agentstudio.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +14,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,7 +38,6 @@ import androidx.compose.ui.unit.sp
 import com.smashsus.agentstudio.data.AgentStore
 import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.Provider
-import com.smashsus.agentstudio.net.EndpointUrls
 import java.util.UUID
 
 private data class ProviderDraft(
@@ -141,7 +138,7 @@ private fun ProvidersList(
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 20.dp)
             .navigationBarsPadding()
     ) {
         Spacer(Modifier.height(14.dp))
@@ -157,48 +154,48 @@ private fun ProvidersList(
             color = SoftText,
             fontFamily = SpaceGrotesk,
             fontSize = 14.sp,
-            lineHeight = 21.sp,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            lineHeight = 21.sp
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
 
         if (providers.isEmpty()) {
-            GlassCard(padding = PaddingValues(20.dp)) {
-                Text(
-                    text = "No providers yet",
-                    color = InkText,
-                    fontFamily = SpaceGrotesk,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Add an endpoint URL, a model ID and an API key. Plain http:// only works for localhost or your home LAN.",
-                    color = Muted,
-                    fontFamily = SpaceGrotesk,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-                Spacer(Modifier.height(16.dp))
-                GlassButton(
-                    text = "Add provider",
-                    onClick = onAdd,
-                    modifier = Modifier.fillMaxWidth(),
-                    prominent = true
-                )
-            }
+            GlassDivider()
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "No providers yet",
+                color = InkText,
+                fontFamily = SpaceGrotesk,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Add an endpoint URL, a model ID and an API key. Plain http:// only works for localhost or your home LAN.",
+                color = Muted,
+                fontFamily = SpaceGrotesk,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(18.dp))
+            GlassButton(
+                text = "Add provider",
+                onClick = onAdd,
+                modifier = Modifier.fillMaxWidth(),
+                prominent = true
+            )
         } else {
+            GlassDivider()
             providers.forEach { provider ->
-                ProviderCard(
+                ProviderRow(
                     provider = provider,
                     active = provider.id == activeId,
                     onActivate = { onActivate(provider.id) },
                     onEdit = { onEdit(provider) },
                     onDelete = { onDelete(provider.id) }
                 )
-                Spacer(Modifier.height(12.dp))
+                GlassDivider()
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(20.dp))
             GlassButton(
                 text = "Add another provider",
                 onClick = onAdd,
@@ -210,7 +207,7 @@ private fun ProvidersList(
 }
 
 @Composable
-private fun ProviderCard(
+private fun ProviderRow(
     provider: Provider,
     active: Boolean,
     onActivate: () -> Unit,
@@ -221,23 +218,14 @@ private fun ProviderCard(
     val palette = remember(provider.model, provider.baseUrl) {
         ModelPalette.forModel(provider.model, provider.baseUrl)
     }
-    GlassCard(shape = RoundedCornerShape(26.dp), padding = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(PillShape)
-                    .background(Color(palette.primary).copy(alpha = 0.16f))
-                    .border(1.dp, Color(palette.primary).copy(alpha = 0.4f), PillShape),
-                contentAlignment = Alignment.Center
-            ) {
-                GooeyPlus(
-                    palette = palette,
-                    animated = active,
-                    revealKey = "${provider.id}:${palette.id}",
-                    modifier = Modifier.size(30.dp)
-                )
-            }
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GooeyPlus(
+                palette = palette,
+                animated = active,
+                revealKey = "${provider.id}:${palette.id}",
+                modifier = Modifier.size(40.dp)
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -245,10 +233,10 @@ private fun ProviderCard(
                     color = InkText,
                     fontFamily = SpaceGrotesk,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     maxLines = 1
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = provider.model.ifBlank { "No model" },
                     color = SoftText,
@@ -259,7 +247,7 @@ private fun ProviderCard(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = "${palette.label} / ${provider.host ?: provider.baseUrl.ifBlank { "No endpoint" }}",
-                    color = Color(palette.primary),
+                    color = Color(palette.inkAccent),
                     fontFamily = JetBrainsMono,
                     fontSize = 11.sp,
                     maxLines = 1
@@ -284,8 +272,6 @@ private fun ProviderCard(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
-        GlassDivider()
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (confirming) {
@@ -341,7 +327,7 @@ private fun ProviderEditor(
             .statusBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 20.dp)
             .navigationBarsPadding()
     ) {
         Spacer(Modifier.height(12.dp))
@@ -349,63 +335,63 @@ private fun ProviderEditor(
             title = if (draft.id == null) "Add provider" else "Edit provider",
             onBack = onBack
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         PalettePreview(model = draft.model, baseUrl = draft.baseUrl)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(18.dp))
+        GlassDivider()
+        Spacer(Modifier.height(20.dp))
 
-        GlassCard(shape = RoundedCornerShape(28.dp), padding = PaddingValues(18.dp)) {
-            GlassField(
-                label = "NAME (OPTIONAL)",
-                value = draft.name,
-                onValueChange = { onChange(draft.copy(name = it)); error = null },
-                placeholder = "e.g. OpenAI, Local Ollama, OpenRouter",
-                mono = false,
-                imeAction = ImeAction.Next
-            )
-            Spacer(Modifier.height(16.dp))
-            GlassField(
-                label = "API ENDPOINT",
-                value = draft.baseUrl,
-                onValueChange = { onChange(draft.copy(baseUrl = it)); error = null },
-                placeholder = "https://api.openai.com/v1",
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Next
-            )
-            Spacer(Modifier.height(16.dp))
-            GlassField(
-                label = "MODEL ID",
-                value = draft.model,
-                onValueChange = { onChange(draft.copy(model = it)); error = null },
-                placeholder = "e.g. gpt-4.1-mini",
-                imeAction = ImeAction.Next
-            )
-            Spacer(Modifier.height(16.dp))
-            GlassField(
-                label = "API KEY",
-                value = draft.apiKey,
-                onValueChange = { onChange(draft.copy(apiKey = it)); error = null },
-                placeholder = if (draft.hasStoredKey) "Saved. Leave blank to keep it." else "sk-…",
-                secret = true,
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done,
-                onDone = submit
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "The key is encrypted on this device and sent only to this endpoint. Leave it blank while editing to keep the saved key.",
-                color = Muted,
-                fontFamily = SpaceGrotesk,
-                fontSize = 12.sp,
-                lineHeight = 17.sp
-            )
-        }
+        GlassField(
+            label = "NAME (OPTIONAL)",
+            value = draft.name,
+            onValueChange = { onChange(draft.copy(name = it)); error = null },
+            placeholder = "e.g. OpenAI, Local Ollama, OpenRouter",
+            mono = false,
+            imeAction = ImeAction.Next
+        )
+        Spacer(Modifier.height(16.dp))
+        GlassField(
+            label = "API ENDPOINT",
+            value = draft.baseUrl,
+            onValueChange = { onChange(draft.copy(baseUrl = it)); error = null },
+            placeholder = "https://api.openai.com/v1",
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Next
+        )
+        Spacer(Modifier.height(16.dp))
+        GlassField(
+            label = "MODEL ID",
+            value = draft.model,
+            onValueChange = { onChange(draft.copy(model = it)); error = null },
+            placeholder = "e.g. gpt-4.1-mini",
+            imeAction = ImeAction.Next
+        )
+        Spacer(Modifier.height(16.dp))
+        GlassField(
+            label = "API KEY",
+            value = draft.apiKey,
+            onValueChange = { onChange(draft.copy(apiKey = it)); error = null },
+            placeholder = if (draft.hasStoredKey) "Saved. Leave blank to keep it." else "sk-…",
+            secret = true,
+            keyboardType = KeyboardType.Password,
+            imeAction = ImeAction.Done,
+            onDone = submit
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "The key is encrypted on this device and sent only to this endpoint. Leave it blank while editing to keep the saved key.",
+            color = Muted,
+            fontFamily = SpaceGrotesk,
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
 
         error?.let { message ->
             Spacer(Modifier.height(12.dp))
             NoticeStrip(message)
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(20.dp))
         GlassButton(
             text = if (draft.id == null) "Save provider" else "Save changes",
             onClick = submit,
@@ -426,7 +412,7 @@ private fun ProviderEditor(
 @Composable
 private fun PalettePreview(model: String, baseUrl: String) {
     val palette = remember(model, baseUrl) { ModelPalette.forModel(model, baseUrl) }
-    GlassCard(shape = RoundedCornerShape(24.dp), padding = PaddingValues(14.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GooeyPlus(
                 palette = palette,
@@ -456,7 +442,7 @@ private fun PalettePreview(model: String, baseUrl: String) {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            palette.colors.forEach { argb ->
+            palette.surfaceColors.forEach { argb ->
                 Box(
                     Modifier
                         .weight(1f)

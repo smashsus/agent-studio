@@ -1,7 +1,6 @@
 package com.smashsus.agentstudio.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,22 +42,6 @@ enum class AppTab(val label: String, val glyph: TabIconKind) {
     Models("MODELS", TabIconKind.Models),
     Overlay("OVERLAY", TabIconKind.Overlay),
     Prompt("PROMPT", TabIconKind.Prompt)
-}
-
-/** Rearranges the active model's palette so each tab has its own tint without leaving the family. */
-private fun backdropFor(tab: AppTab, palette: ModelPalette): List<Color> {
-    val base = palette.composeColors()
-    val ordered = when (tab) {
-        AppTab.Agent -> base
-        AppTab.Models -> base.reversed()
-        AppTab.Overlay -> base.drop(1) + base.first()
-        AppTab.Prompt -> base.drop(2) + base.take(2)
-    }
-    return if (ordered.size >= 3) ordered else listOf(
-        Color(palette.primary),
-        Color(palette.secondary),
-        Color(palette.tertiary)
-    )
 }
 
 @Composable
@@ -99,8 +81,6 @@ fun HomeScreen() {
 
     ProvideModelPalette(palette) {
         Box(Modifier.fillMaxSize().background(Ink)) {
-            AmbientBackdrop(colors = backdropFor(tab, palette))
-
             when (tab) {
                 AppTab.Agent -> AgentTab(
                     running = running,
@@ -152,25 +132,27 @@ private fun Dock(
     onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(30.dp)
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(Ink)
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 10.dp)
-            .clip(shape)
-            .background(Color(0xD914181B))
-            .border(1.dp, Color(0x3DFFFFFF), shape)
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        AppTab.entries.forEach { item ->
-            DockItem(
-                item = item,
-                selected = item == current,
-                onClick = { onSelect(item) }
-            )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppTab.entries.forEach { item ->
+                DockItem(
+                    item = item,
+                    selected = item == current,
+                    onClick = { onSelect(item) }
+                )
+            }
         }
     }
 }
@@ -181,26 +163,26 @@ private fun RowScope.DockItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val accent = LocalAccent.current
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier
             .weight(1f)
             .clip(shape)
-            .background(if (selected) Color(0x2EFFFFFF) else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, Color(0x4DFFFFFF), shape) else Modifier)
+            .background(if (selected) accent.copy(alpha = 0.10f) else Ink)
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabGlyph(
             kind = item.glyph,
-            color = if (selected) InkText else Muted,
+            color = if (selected) accent else Muted,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.height(5.dp))
         Text(
             text = item.label,
-            color = if (selected) InkText else Muted,
+            color = if (selected) accent else Muted,
             fontFamily = JetBrainsMono,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             fontSize = 9.sp,

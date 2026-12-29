@@ -2,7 +2,7 @@ package com.smashsus.agentstudio.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -15,15 +15,17 @@ import androidx.compose.ui.unit.sp
 import com.smashsus.agentstudio.R
 import com.smashsus.agentstudio.data.ModelPalette
 
-val Ink = Color(0xFF07090B)
-val InkText = Color(0xFFF5F2EA)
-val SoftText = Color(0xFFC3CBCB)
-val Muted = Color(0xFF98A3A6)
-val Accent = Color(0xFFFF6B35)
-val OnAccent = Color(0xFF1A0C05)
-val Success = Color(0xFF8BD450)
-val Warn = Color(0xFFF2C14E)
-val Danger = Color(0xFFFF6B6B)
+val Ink = Color(0xFFFFFFFF)
+val InkText = Color(0xFF0F1214)
+val SoftText = Color(0xFF3B4449)
+val Muted = Color(0xFF7B868C)
+val Accent = Color(0xFFC9562A)
+val OnAccent = Color(0xFFFFFFFF)
+val Success = Color(0xFF2E9B4F)
+val Warn = Color(0xFFA96A12)
+val Danger = Color(0xFFD14343)
+val Hairline = Color(0xFFE5E8EB)
+val SoftFill = Color(0xFFF1F3F5)
 
 val SpaceGrotesk = FontFamily(Font(R.font.space_grotesk))
 val JetBrainsMono = FontFamily(Font(R.font.jetbrains_mono))
@@ -32,31 +34,31 @@ val LocalModelPalette = staticCompositionLocalOf { ModelPalette.DEFAULT }
 val LocalAccent = staticCompositionLocalOf { Accent }
 val LocalOnAccent = staticCompositionLocalOf { OnAccent }
 
-/** Palette colours as Compose [Color]s for gradients and marks. */
-fun ModelPalette.composeColors(): List<Color> = colors.map { Color(it) }
+/** Fill colours for gradients and the Gooey mark on a white surface. */
+fun ModelPalette.composeColors(): List<Color> = surfaceColors.map { Color(it) }
 
-/** Makes the active model's palette available to every glass component below [content]. */
+/** Makes the active model's palette available to every component below [content]. */
 @Composable
 fun ProvideModelPalette(palette: ModelPalette, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalModelPalette provides palette,
-        LocalAccent provides Color(palette.primary),
-        LocalOnAccent provides Color(palette.onPrimary),
+        LocalAccent provides Color(palette.inkAccent),
+        LocalOnAccent provides Color(palette.onAccent),
         content = content
     )
 }
 
-private val AgentColors = darkColorScheme(
+private val AgentColors = lightColorScheme(
     primary = Accent,
     onPrimary = OnAccent,
     secondary = Success,
     background = Ink,
     onBackground = InkText,
-    surface = Color(0xFF121619),
+    surface = Ink,
     onSurface = InkText,
-    surfaceVariant = Color(0xFF1B2024),
+    surfaceVariant = SoftFill,
     onSurfaceVariant = SoftText,
-    outline = Color(0xFF3D484E),
+    outline = Hairline,
     error = Danger
 )
 

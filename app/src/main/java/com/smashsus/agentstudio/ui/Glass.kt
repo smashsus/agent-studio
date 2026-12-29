@@ -2,13 +2,11 @@ package com.smashsus.agentstudio.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -56,71 +53,9 @@ import androidx.compose.ui.unit.sp
 
 val PillShape = RoundedCornerShape(percent = 50)
 
-/** Full-screen ambient gradient backdrop, in the spirit of Square's blurred art backgrounds. */
-@Composable
-fun AmbientBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxSize()) {
-        drawRect(brush = Brush.verticalGradient(listOf(Color(0xFF0B0E11), Ink, Color(0xFF050607))))
-
-        fun blob(cx: Float, cy: Float, radius: Float, color: Color, alpha: Float) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        color.copy(alpha = alpha),
-                        color.copy(alpha = alpha * 0.45f),
-                        Color.Transparent
-                    ),
-                    center = Offset(cx, cy),
-                    radius = radius
-                ),
-                radius = radius,
-                center = Offset(cx, cy)
-            )
-        }
-
-        val w = size.width
-        val h = size.height
-        blob(w * 0.12f, h * 0.10f, w * 0.95f, colors[0], 0.50f)
-        blob(w * 0.98f, h * 0.30f, w * 0.80f, colors[1 % colors.size], 0.36f)
-        blob(w * 0.55f, h * 0.98f, w * 1.10f, colors[2 % colors.size], 0.30f)
-        drawRect(
-            brush = Brush.verticalGradient(
-                listOf(Color(0x59000000), Color.Transparent, Color(0xB8050607)),
-                startY = 0f,
-                endY = h
-            )
-        )
-    }
-}
-
-@Composable
-fun GlassCard(
-    modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(26.dp),
-    padding: PaddingValues = PaddingValues(18.dp),
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0x26FFFFFF), Color(0x0DFFFFFF), Color(0x14FFFFFF))
-                )
-            )
-            .border(
-                1.dp,
-                Brush.verticalGradient(listOf(Color(0x52FFFFFF), Color(0x12FFFFFF))),
-                shape
-            )
-            .padding(padding),
-        content = content
-    )
-}
-
 @Composable
 fun GlassDivider(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
+    Box(modifier.fillMaxWidth().height(1.dp).background(Hairline))
 }
 
 @Composable
@@ -133,12 +68,12 @@ fun TagButton(
     accent: Color = LocalAccent.current,
     enabled: Boolean = true
 ) {
-    val shape = RoundedCornerShape(13.dp)
+    val shape = RoundedCornerShape(12.dp)
     val background = when {
-        !enabled -> Color(0x14FFFFFF)
-        danger -> Color(0x2EFF6B6B)
+        !enabled -> SoftFill.copy(alpha = 0.6f)
+        danger -> Danger.copy(alpha = 0.10f)
         filled -> accent
-        else -> Color(0x1AFFFFFF)
+        else -> SoftFill
     }
     val foreground = when {
         !enabled -> Muted.copy(alpha = 0.6f)
@@ -150,10 +85,6 @@ fun TagButton(
         modifier = modifier
             .clip(shape)
             .background(background)
-            .then(
-                if (filled || danger || !enabled) Modifier
-                else Modifier.border(1.dp, Color(0x3DFFFFFF), shape)
-            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
@@ -179,7 +110,7 @@ fun GlassButton(
     accent: Color = LocalAccent.current,
     enabled: Boolean = true
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     val foreground = when {
         !enabled -> Muted.copy(alpha = 0.6f)
         prominent -> LocalOnAccent.current
@@ -188,10 +119,12 @@ fun GlassButton(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (prominent && enabled) accent else Color(0x1FFFFFFF))
-            .then(
-                if (prominent || !enabled) Modifier
-                else Modifier.border(1.dp, Color(0x40FFFFFF), shape)
+            .background(
+                when {
+                    !enabled -> SoftFill.copy(alpha = 0.6f)
+                    prominent -> accent
+                    else -> SoftFill
+                }
             )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 15.dp),
@@ -211,16 +144,16 @@ fun GlassButton(
 @Composable
 fun SectionLabel(title: String, trailing: String? = null, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
-            color = SoftText,
+            color = Muted,
             fontFamily = JetBrainsMono,
             fontWeight = FontWeight.Bold,
             fontSize = 10.sp,
-            letterSpacing = 1.5.sp
+            letterSpacing = 1.4.sp
         )
         if (trailing != null) {
             Spacer(Modifier.weight(1f))
@@ -240,8 +173,7 @@ fun StatusCapsule(text: String, color: Color, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(PillShape)
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.38f), PillShape)
+            .background(color.copy(alpha = 0.10f))
             .padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -264,8 +196,7 @@ fun InfoChip(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(PillShape)
-            .background(Color(0x1AFFFFFF))
-            .border(1.dp, Color(0x2EFFFFFF), PillShape)
+            .background(SoftFill)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -332,8 +263,7 @@ fun SubPageHeader(
             modifier = Modifier
                 .size(44.dp)
                 .clip(PillShape)
-                .background(Color(0x1FFFFFFF))
-                .border(1.dp, Color(0x3DFFFFFF), PillShape)
+                .background(SoftFill)
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center
         ) {
@@ -359,14 +289,14 @@ fun SubPageHeader(
     }
 }
 
-/** Thin glass slider with a circular white thumb, matching the Square settings controls. */
+/** Thin slider with a round accent thumb. */
 @Composable
 fun GlassSlider(
     value: Float,
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     range: ClosedFloatingPointRange<Float> = 0f..1f,
-    accent: Color = Color.White
+    accent: Color = LocalAccent.current
 ) {
     val span = (range.endInclusive - range.start).takeIf { it > 0f } ?: 1f
     var trackWidth by remember { mutableStateOf(1f) }
@@ -401,7 +331,7 @@ fun GlassSlider(
             val trackH = 4.dp.toPx()
             val trackY = cy - trackH / 2f
             drawRoundRect(
-                color = Color(0x3DFFFFFF),
+                color = Color(0xFFE2E6EA),
                 topLeft = Offset(left, trackY),
                 size = Size(trackW, trackH),
                 cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
@@ -415,14 +345,10 @@ fun GlassSlider(
                     cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
                 )
             }
-            val thumbR = 10.dp.toPx()
+            val thumbR = 9.dp.toPx()
             val cx = left + trackW * fraction
-            drawCircle(
-                color = Color(0x33000000),
-                radius = thumbR + 2.dp.toPx(),
-                center = Offset(cx, cy + 1.dp.toPx())
-            )
-            drawCircle(color = Color.White, radius = thumbR, center = Offset(cx, cy))
+            drawCircle(color = accent, radius = thumbR, center = Offset(cx, cy))
+            drawCircle(color = Color.White, radius = thumbR * 0.38f, center = Offset(cx, cy))
         }
     }
 }
@@ -439,8 +365,7 @@ fun GlassSwitch(
             .width(52.dp)
             .height(30.dp)
             .clip(PillShape)
-            .background(if (checked) accent else Color(0x33FFFFFF))
-            .then(if (checked) Modifier else Modifier.border(1.dp, Color(0x40FFFFFF), PillShape))
+            .background(if (checked) accent else Color(0xFFD6DBDF))
             .clickable { onChange(!checked) }
             .padding(3.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
@@ -467,7 +392,7 @@ fun GlassField(
     imeAction: ImeAction = ImeAction.Done,
     onDone: (() -> Unit)? = null
 ) {
-    val fieldShape = RoundedCornerShape(16.dp)
+    val fieldShape = RoundedCornerShape(14.dp)
     val typeface = if (mono) JetBrainsMono else SpaceGrotesk
     Column(modifier.fillMaxWidth()) {
         Text(
@@ -497,15 +422,14 @@ fun GlassField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(fieldShape)
-                        .background(Color(0x1FFFFFFF))
-                        .border(1.dp, Color(0x33FFFFFF), fieldShape)
+                        .background(SoftFill)
                         .padding(horizontal = 14.dp, vertical = 13.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            color = Muted.copy(alpha = 0.8f),
+                            color = Muted.copy(alpha = 0.85f),
                             fontFamily = typeface,
                             fontSize = 13.sp,
                             maxLines = 1
@@ -605,10 +529,10 @@ fun TabGlyph(kind: TabIconKind, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** Wraps a warning or status message in a tinted glass strip. */
+/** Tinted flat strip for a warning or status message. */
 @Composable
 fun NoticeStrip(message: String, modifier: Modifier = Modifier, tint: Color = Warn) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Text(
         text = message,
         color = InkText,
@@ -618,8 +542,7 @@ fun NoticeStrip(message: String, modifier: Modifier = Modifier, tint: Color = Wa
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(tint.copy(alpha = 0.15f))
-            .border(1.dp, tint.copy(alpha = 0.32f), shape)
+            .background(tint.copy(alpha = 0.10f))
             .padding(horizontal = 14.dp, vertical = 12.dp)
     )
 }

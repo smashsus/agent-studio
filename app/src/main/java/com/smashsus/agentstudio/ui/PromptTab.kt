@@ -86,7 +86,7 @@ fun PromptTab() {
         Spacer(Modifier.height(22.dp))
         SectionLabel("SYSTEM MESSAGE")
         Spacer(Modifier.height(6.dp))
-        GlassCard(shape = RoundedCornerShape(26.dp), padding = PaddingValues(18.dp)) {
+        Box(Modifier.fillMaxWidth()) {
             SelectionContainer {
                 Text(
                     text = AgentPrompt.SYSTEM,
@@ -111,7 +111,7 @@ fun PromptTab() {
         Spacer(Modifier.height(24.dp))
         SectionLabel("THE LOOP")
         Spacer(Modifier.height(6.dp))
-        GlassCard(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             LoopRow(
                 number = "01",
                 title = "Snapshot",
@@ -139,8 +139,8 @@ fun PromptTab() {
 
         Spacer(Modifier.height(24.dp))
         SectionLabel("LIMITS & PRIVACY")
-        Spacer(Modifier.height(6.dp))
-        GlassCard {
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth()) {
             BulletRow("Password-marked fields are skipped. The agent reads the accessibility tree, not pixels, and does not read notifications.")
             Spacer(Modifier.height(10.dp))
             BulletRow("Snapshots and commands go only to the active provider you configure. The API key is never placed in prompts.")

@@ -16,17 +16,54 @@ data class ModelPalette(
     val colors: List<Int>
         get() = if (rainbow) RAINBOW else listOf(primary, secondary, tertiary)
 
-    /** Ink colour that stays readable on top of [primary]. */
-    val onPrimary: Int
-        get() {
-            val r = ((primary shr 16) and 0xFF) / 255f
-            val g = ((primary shr 8) and 0xFF) / 255f
-            val b = (primary and 0xFF) / 255f
-            val lum = 0.2126f * r + 0.7152f * g + 0.0722f * b
-            return if (lum > 0.6f) 0xFF14110C.toInt() else 0xFFFFFFFF.toInt()
+    /**
+     * Gradient stops for fills, gradients and the Gooey mark on a white surface. Palettes whose
+     * primary is nearly white (OpenAI) fall back to their silver-to-charcoal end so the mark
+     * stays visible.
+     */
+    val surfaceColors: List<Int>
+        get() = when {
+            rainbow -> RAINBOW
+            channelLuminance(primary) > 0.72f -> listOf(secondary, tertiary, scaleRgb(tertiary, 0.62f))
+            else -> listOf(primary, secondary, tertiary)
         }
 
+    /** Readable accent for text, icons and small controls on a white background. */
+    val inkAccent: Int
+        get() {
+            val lum = channelLuminance(primary)
+            return when {
+                rainbow -> 0xFF2E66D0.toInt()
+                lum > 0.72f -> tertiary
+                lum > 0.30f -> scaleRgb(primary, 0.68f)
+                else -> primary
+            }
+        }
+
+    /** Ink colour that stays readable on top of a filled accent button. */
+    val onAccent: Int
+        get() = if (channelLuminance(inkAccent) > 0.62f) 0xFF14110C.toInt() else 0xFFFFFFFF.toInt()
+
+    /** Ink colour that stays readable on top of the raw primary swatch (used in the overlay). */
+    val onPrimary: Int
+        get() = if (channelLuminance(primary) > 0.6f) 0xFF14110C.toInt() else 0xFFFFFFFF.toInt()
+
     companion object {
+        internal fun channelLuminance(argb: Int): Float {
+            val r = ((argb shr 16) and 0xFF) / 255f
+            val g = ((argb shr 8) and 0xFF) / 255f
+            val b = (argb and 0xFF) / 255f
+            return 0.2126f * r + 0.7152f * g + 0.0722f * b
+        }
+
+        internal fun scaleRgb(argb: Int, factor: Float): Int {
+            val a = (argb ushr 24) and 0xFF
+            val r = (((argb shr 16) and 0xFF) * factor).toInt().coerceIn(0, 255)
+            val g = (((argb shr 8) and 0xFF) * factor).toInt().coerceIn(0, 255)
+            val b = ((argb and 0xFF) * factor).toInt().coerceIn(0, 255)
+            return (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+
         val RAINBOW: List<Int> = listOf(
             0xFF4285F4, // blue
             0xFF9B72CB, // violet
@@ -47,7 +84,7 @@ data class ModelPalette(
         val MISTRAL = ModelPalette("mistral", "Mistral", 0xFFFF9E3D.toInt(), 0xFFFFD166.toInt(), 0xFFFF6B4A.toInt())
         val QWEN = ModelPalette("qwen", "Qwen", 0xFFA78BFA.toInt(), 0xFF7C5CE6.toInt(), 0xFFD0BFFF.toInt())
         val GEMMA = ModelPalette("gemma", "Gemma", 0xFFF06FA8.toInt(), 0xFF9B72CB.toInt(), 0xFF5EB1FF.toInt())
-        val PHI = ModelPalette("phi", "Microsoft Phi", 0xFF4FD1C5.toInt(), 0xFF7FE3D8.toInt(), 0xFF2B8A9A.toInt())
+        val PHI = ModelPalette("phi", "Microsoft Phi", 0xFF1F9E93.toInt(), 0xFF4FD1C5.toInt(), 0xFF2B8A9A.toInt())
         val GLM = ModelPalette("glm", "Zhipu GLM", 0xFF4ADE80.toInt(), 0xFF86EFAC.toInt(), 0xFF15803D.toInt())
         val KIMI = ModelPalette("kimi", "Moonshot Kimi", 0xFFD9D4FF.toInt(), 0xFF9F97E8.toInt(), 0xFF5B54A8.toInt())
         val COHERE = ModelPalette("cohere", "Cohere Command", 0xFFFF8FA3.toInt(), 0xFF5EEAD4.toInt(), 0xFF39594D.toInt())

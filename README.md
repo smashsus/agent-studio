@@ -17,7 +17,7 @@
 - **Batches safe moves, then re-reads the screen.** For example: tap a search box, type a query, submit it. Screen-changing actions such as scroll, Back, Home or opening an app end the batch so the next decision uses fresh node IDs.
 - **Stores multiple providers.** Keep any number of OpenAI-compatible endpoints (OpenAI, OpenRouter, a local Ollama/llama.cpp server, a proxy) on-device, name them, edit them, and switch the active one with one tap. API keys are encrypted individually with Android Keystore AES-GCM.
 - **Tints itself from the active model.** Each provider maps to a colour palette: white/silver for OpenAI (ChatGPT), orange for Anthropic Claude, a rainbow gradient for Gemini, blue for DeepSeek, and distinct palettes for open-weight families (Llama, Mistral, Qwen, Gemma, Phi, GLM, Kimi, Cohere) with a teal-green fallback for local or unrecognised endpoints. The app backdrop, buttons, Gooey Plus mark and floating console all follow the active provider's palette, and change live when you switch providers.
-- **Gooey Plus mark with reveal.** The floating console and the app's hero, provider cards, editor and overlay preview use an animated Gooey Plus: a soft plus with filleted arms and orbiting droplets filled with the model's gradient. Switching provider or opening a page replays the reveal as the droplets swing in and the plus springs up.
+- **Gooey Plus mark with reveal.** The floating console and the app's hero, provider list, editor and overlay preview use a Gooey Plus: a soft plus with filleted arms and droplets filled with the model's gradient. Switching provider or opening a page replays a 700 ms reveal as the droplets swing in and the plus springs up, then it stays still.
 - **Lets you customise the floating console.** Width, opacity, corner radius, accent colour, auto-collapse while working, start-at-bottom, and drag-anywhere positioning — all with a live preview and applied to the running overlay without restarting it. By default the console matches the active model's palette; turn off **Match active model** to pick a fixed accent swatch instead.
 - **Toasts on open and close.** A short confirmation appears when the floating console opens and when it closes, in addition to the persistent notification and the in-app status capsule.
 - **Shows the exact system prompt.** The **Prompt** tab displays the full system message sent before every step, with a copy button, the step and memory limits, the action loop and the privacy boundaries.
@@ -30,7 +30,11 @@ This APK is **screen control with text commands**. Voice input, local speech rec
 
 ## Interface
 
-The app uses a glass-and-ambient-gradient visual language inspired by [Square](https://github.com/Lelonio/Square): frosted translucent cards over a dynamic colour backdrop that shifts per tab, a floating bottom dock, thin sliders with round white thumbs, colour swatches and tabbed pages. The backdrop and accent colours are driven by the active provider's model palette.
+The app is **flat on a white background**: no cards, no translucent panels, no ambient gradients. Sections sit directly on white and are separated by hairline rules, typography and spacing. A plain white bottom nav bar holds the active tab in an accent-tinted capsule, sliders are thin tracks with a round accent thumb, and accent colours for labels, switches, fields and the Gooey Plus mark are derived from the active provider's model palette. Palettes with a near-white primary (OpenAI) fall back to charcoal ink and silver fills so they stay visible on white.
+
+### Smoothness
+
+The Gooey Plus mark animates only during its short reveal and is static afterwards, so no Canvas invalidates per frame while the app is idle. The previous ambient-gradient backdrop and frosted-card layers are gone, which removes the full-screen gradient redraws and layered alpha compositing that made the first screen sluggish on launch.
 
 | Tab | What lives there |
 | --- | --- |

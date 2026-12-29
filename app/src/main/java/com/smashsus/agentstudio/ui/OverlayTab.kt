@@ -76,7 +76,7 @@ fun OverlayTab(
         Spacer(Modifier.height(22.dp))
         SectionLabel("SIZE & SHAPE")
         Spacer(Modifier.height(6.dp))
-        GlassCard(padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             SettingSlider(
                 label = "Width",
                 valueLabel = "${settings.widthDp} dp",
@@ -108,7 +108,7 @@ fun OverlayTab(
         Spacer(Modifier.height(22.dp))
         SectionLabel("BEHAVIOUR")
         Spacer(Modifier.height(6.dp))
-        GlassCard(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             SettingToggle(
                 title = "Collapse while working",
                 subtitle = "Fold the console into a slim bar when a command starts.",
@@ -172,7 +172,7 @@ fun OverlayTab(
         Spacer(Modifier.height(22.dp))
         SectionLabel("PALETTE", if (settings.followModel) paletteLabel.uppercase() else "MANUAL")
         Spacer(Modifier.height(6.dp))
-        GlassCard(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             SettingToggle(
                 title = "Match active model",
                 subtitle = "Use the model family's colours. ChatGPT white, Claude orange, Gemini rainbow, DeepSeek blue and greens for open models.",
@@ -244,7 +244,7 @@ fun OverlayTab(
 }
 
 private fun effectiveAccent(settings: OverlaySettings, palette: ModelPalette): Color =
-    if (settings.followModel) Color(palette.primary) else Color(settings.accentArgb)
+    if (settings.followModel) Color(palette.inkAccent) else Color(settings.accentArgb)
 
 @Composable
 private fun OverlayPreview(settings: OverlaySettings, palette: ModelPalette) {
@@ -340,7 +340,7 @@ private fun OverlayPreview(settings: OverlaySettings, palette: ModelPalette) {
                 ) {
                     Text(
                         text = "SEND",
-                        color = Color(palette.onPrimary).takeIf { settings.followModel } ?: Color.White,
+                        color = Color.White,
                         fontFamily = JetBrainsMono,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,

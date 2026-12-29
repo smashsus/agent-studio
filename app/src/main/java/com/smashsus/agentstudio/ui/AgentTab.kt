@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -231,7 +232,7 @@ fun AgentTab(
                 .height(58.dp)
                 .clip(buttonShape)
                 .background(
-                    if (running) SoftFill
+                    if (running) SolidColor(SoftFill)
                     else Brush.horizontalGradient(paletteStops)
                 )
                 .clickable(onClick = onStartOrStop),

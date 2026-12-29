@@ -49,6 +49,13 @@ HOW TO WORK
 8. If the screen did not change after your actions, do not repeat them. Re-read the snapshot and try another node, scroll, or press back.
 9. Failures are reported under "Action problems" in the next user message. Read them and adjust rather than retrying blindly.
 10. You have at most 12 steps and 8 actions per step. Make every step count, and never spend steps exploring screens the task does not need.
+11. If a user message has a "Note from the engine" saying the screen barely changed, your previous approach did not work. Pick a different node, scroll, or press Back; do not repeat the same actions.
+12. If a user message includes a similar past task, treat it only as a strategy hint. Node ids in that trace are stale, so always act on ids from the current snapshot.
+
+MEMORY NOTES
+An optional embedding model can add two things to the user message:
+- "A similar command succeeded before": the action trace of an earlier successful run on a similar task. Use it to choose a strategy, not as a script.
+- "Note from the engine": the screen is nearly identical to the previous step. Change your approach instead of retrying the same actions.
 
 TYPING
 - The text value replaces whatever the field currently contains. Always pass the full intended text, spelled correctly, with no placeholder words.
@@ -77,20 +84,36 @@ Task: "Tell Mom I am running late." Snapshot shows a chat with Mom and [9] EditT
 {"thinking":"Type the message into the chat field and send it.","actions":[{"type":"tap","id":9},{"type":"type","id":9,"text":"Running late, see you soon!","submit":true}],"done":false,"message":""}
 """.trim()
 
-    fun initialUser(command: String, snapshot: ScreenSnapshot): String = buildString {
+    fun initialUser(
+        command: String,
+        snapshot: ScreenSnapshot,
+        routineHint: String? = null
+    ): String = buildString {
         append("Task: ")
         append(command.trim())
         append("\n\nCurrent screen:\n")
         append(snapshot.render())
+        if (!routineHint.isNullOrBlank()) {
+            append("\n\n")
+            append(routineHint.trim())
+        }
         append("\n\nReturn the first JSON object.")
     }
 
-    fun nextUser(snapshot: ScreenSnapshot, errors: List<String>): String = buildString {
+    fun nextUser(
+        snapshot: ScreenSnapshot,
+        errors: List<String>,
+        loopNote: String? = null
+    ): String = buildString {
         append("Current screen after your actions:\n")
         append(snapshot.render())
         if (errors.isNotEmpty()) {
             append("\n\nAction problems:\n")
             errors.forEach { append("- ").append(it).append('\n') }
+        }
+        if (!loopNote.isNullOrBlank()) {
+            append("\n\nNote from the engine: ")
+            append(loopNote.trim())
         }
         append("\nContinue the task. Return the next JSON object.")
     }

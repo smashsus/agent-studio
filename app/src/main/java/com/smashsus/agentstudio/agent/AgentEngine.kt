@@ -4,9 +4,12 @@ import android.content.Context
 import android.os.SystemClock
 import com.smashsus.agentstudio.accessibility.AgentAccessibilityService
 import com.smashsus.agentstudio.data.AgentStore
+import com.smashsus.agentstudio.data.RoutineRecall
+import com.smashsus.agentstudio.data.VectorMath
 import com.smashsus.agentstudio.net.AgentApiException
 import com.smashsus.agentstudio.net.AgentConfig
 import com.smashsus.agentstudio.net.ChatMessage
+import com.smashsus.agentstudio.net.EmbeddingConfig
 import com.smashsus.agentstudio.net.OpenAiClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +21,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 /** Receives progress updates on the main thread. */
 interface AgentListener {
@@ -72,7 +78,8 @@ class AgentEngine(
     }
 
     private suspend fun runCommand(command: String) {
-        val config = store.load()
+        val provider = store.activeProvider()
+        val config = provider?.toConfig() ?: AgentConfig()
         if (!config.isComplete) {
             listener.onFailed("Add and activate a model provider in Agent Studio first.")
             return
@@ -81,16 +88,35 @@ class AgentEngine(
             listener.onFailed("Screen access is off. Enable Agent Studio in Accessibility settings.")
             return
         }
+        // Embeddings are optional: without them the agent runs exactly as before.
+        val embedConfig = provider?.embeddingConfig()?.takeIf { it.isComplete }
 
         listener.onWorking("Starting", "Reading the current screen…")
         delay(180)
         val firstSnapshot = readScreen() ?: return
 
+        var commandVector: FloatArray? = null
+        var routineHint: String? = null
+        if (embedConfig != null) {
+            commandVector = embedQuietly(embedConfig, command)
+            if (commandVector != null) {
+                val match = RoutineRecall.bestMatch(store.routines(), commandVector.toList())
+                if (match != null) {
+                    routineHint = RoutineRecall.formatHint(match.first)
+                    pushLog("Recalled a ${match.first.steps.size}-step routine for a similar task")
+                }
+            }
+        }
+
         val history = mutableListOf(
             ChatMessage("system", AgentPrompt.SYSTEM),
-            ChatMessage("user", AgentPrompt.initialUser(command, firstSnapshot))
+            ChatMessage("user", AgentPrompt.initialUser(command, firstSnapshot, routineHint))
         )
         var snapshot = firstSnapshot
+        var screenVector: FloatArray? =
+            if (embedConfig != null) embedQuietly(embedConfig, firstSnapshot.embeddingText()) else null
+        val loopDetector = LoopDetector()
+        val trace = ArrayList<String>()
 
         for (step in 1..AgentPrompt.MAX_STEPS) {
             currentCoroutineContext().ensureActive()
@@ -111,6 +137,7 @@ class AgentEngine(
                 currentCoroutineContext().ensureActive()
                 listener.onWorking("Acting", action.label())
                 pushLog("${clockLabel()}  ${action.label()}")
+                trace.add(action.label())
                 val outcome = AgentAccessibilityService.runAction(action)
                 if (!outcome.ok) {
                     errors.add("${action.label()}: ${outcome.message}")
@@ -126,6 +153,9 @@ class AgentEngine(
             }
 
             if (plan.done) {
+                if (embedConfig != null && commandVector != null && trace.isNotEmpty()) {
+                    rememberRoutine(command, trace, commandVector)
+                }
                 listener.onFinished(plan.message.ifBlank { "Done." })
                 return
             }
@@ -133,11 +163,63 @@ class AgentEngine(
             if (!endedBatch) delay(280)
             val nextSnapshot = readScreen() ?: return
             snapshot = nextSnapshot
-            history.add(ChatMessage("user", AgentPrompt.nextUser(snapshot, errors)))
+
+            var loopNote: String? = null
+            if (embedConfig != null) {
+                val nextVector = embedQuietly(embedConfig, nextSnapshot.embeddingText())
+                if (nextVector != null) {
+                    val similarity = screenVector?.let {
+                        VectorMath.cosine(it.toList(), nextVector.toList())
+                    }
+                    loopDetector.observe(similarity)
+                    if (similarity != null && loopDetector.streak > 0) {
+                        if (loopDetector.shouldStop()) {
+                            listener.onFailed(loopDetector.stoppedMessage())
+                            return
+                        }
+                        loopNote = loopDetector.nudge(similarity)
+                        listener.onWorking("Adjusting", "Screen barely changed. Trying another approach…")
+                        pushLog(
+                            "         ↳ Screen barely changed (" +
+                                String.format(Locale.US, "%.2f", similarity) +
+                                "), asking for a different approach"
+                        )
+                    }
+                    screenVector = nextVector
+                } else {
+                    loopDetector.observe(null)
+                }
+            }
+
+            history.add(ChatMessage("user", AgentPrompt.nextUser(nextSnapshot, errors, loopNote)))
             AgentPrompt.trimHistory(history)
         }
 
         listener.onFailed("Stopped after ${AgentPrompt.MAX_STEPS} steps. Send a more specific command or try again.")
+    }
+
+    /** Embeds text with a short timeout. Any failure degrades to null so the run continues. */
+    private suspend fun embedQuietly(config: EmbeddingConfig, text: String): FloatArray? {
+        if (text.isBlank()) return null
+        return try {
+            withTimeoutOrNull(EMBED_TIMEOUT_MS) { client.embed(config, text) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private suspend fun rememberRoutine(command: String, trace: List<String>, vector: FloatArray) {
+        try {
+            withContext(Dispatchers.IO) {
+                store.recordRoutine(command, trace.take(MAX_ROUTINE_STEPS), vector)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Routine storage is best-effort and never fails the run.
+        }
     }
 
     /**
@@ -191,5 +273,7 @@ class AgentEngine(
 
     private companion object {
         const val MAX_REPLY_CHARS = 6000
+        const val EMBED_TIMEOUT_MS = 8_000L
+        const val MAX_ROUTINE_STEPS = 24
     }
 }

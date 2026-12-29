@@ -115,6 +115,8 @@ fun HomeScreen() {
                 AppTab.Agent -> AgentTab(
                     running = running,
                     activeProvider = activeProvider,
+                    loadRoutines = { store.routines() },
+                    onDeleteRoutine = { id -> store.deleteRoutine(id) },
                     onOpenModels = { tab = AppTab.Models },
                     onOpenOverlay = { tab = AppTab.Overlay }
                 )

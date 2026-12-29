@@ -30,6 +30,17 @@ data class AgentConfig(
             (apiKey.isNotBlank() || EndpointUrls.isLocalEndpoint(baseUrl))
 }
 
+/** Config for the optional embedding model. Falls back to the chat endpoint and key when unset. */
+data class EmbeddingConfig(
+    val baseUrl: String = "",
+    val model: String = "",
+    val apiKey: String = ""
+) {
+    val isComplete: Boolean
+        get() = baseUrl.isNotBlank() && model.isNotBlank() &&
+            (apiKey.isNotBlank() || EndpointUrls.isLocalEndpoint(baseUrl))
+}
+
 class AgentApiException(message: String) : Exception(message)
 
 object EndpointUrls {
@@ -43,6 +54,28 @@ object EndpointUrls {
         }
         val path = uri.encodedPath.trimEnd('/')
         val fullPath = if (path.endsWith("/chat/completions")) path else "$path/chat/completions"
+        return uri.newBuilder().encodedPath(fullPath).build().toString()
+    }
+
+    /**
+     * Resolves the OpenAI-compatible /embeddings URL. Accepts a base URL, a full
+     * /chat/completions URL (the chat sibling) or an /embeddings URL.
+     */
+    fun embeddings(baseUrl: String): String {
+        val trimmed = baseUrl.trim().trimEnd('/')
+        if (trimmed.isEmpty()) throw AgentApiException("Add an API endpoint first.")
+        val uri = trimmed.toHttpUrlOrNull()
+            ?: throw AgentApiException("The API endpoint must start with http:// or https://.")
+        if (uri.scheme != "https" && !isLocalHost(uri.host)) {
+            throw AgentApiException("Use https:// for remote endpoints. Plain http:// is only allowed for localhost or your local network.")
+        }
+        var path = uri.encodedPath.trimEnd('/')
+        if (path.endsWith("/chat/completions")) path = path.removeSuffix("/chat/completions")
+        val fullPath = when {
+            path.endsWith("/embeddings") -> path
+            path.isEmpty() -> "/embeddings"
+            else -> "$path/embeddings"
+        }
         return uri.newBuilder().encodedPath(fullPath).build().toString()
     }
 
@@ -142,6 +175,62 @@ class OpenAiClient {
         }
     }
 
+    /**
+     * Embeds one piece of text through POST {baseUrl}/embeddings. Used for loop detection and
+     * routine recall; failures are handled by the caller so the agent can run without it.
+     */
+    suspend fun embed(config: EmbeddingConfig, input: String): FloatArray {
+        val url = EndpointUrls.embeddings(config.baseUrl)
+        val payload = JSONObject()
+            .put("model", config.model.trim())
+            .put("input", input)
+        val requestBuilder = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+        if (config.apiKey.isNotBlank()) {
+            requestBuilder.header("Authorization", "Bearer ${config.apiKey.trim()}")
+        }
+
+        return suspendCancellableCoroutine { continuation ->
+            val call = http.newCall(requestBuilder.build())
+            activeCall.set(call)
+            continuation.invokeOnCancellation {
+                call.cancel()
+                activeCall.compareAndSet(call, null)
+            }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!continuation.isActive) return
+                    val message = if (call.isCanceled()) {
+                        "Request cancelled."
+                    } else {
+                        "Could not reach the embedding endpoint: ${e.message ?: e.javaClass.simpleName}"
+                    }
+                    continuation.resumeWithException(AgentApiException(message))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        val raw = response.use { it.body?.string().orEmpty() }
+                        if (!response.isSuccessful) {
+                            throw AgentApiException(httpErrorMessage(response.code, raw))
+                        }
+                        val vector = parseEmbeddings(raw, expected = 1).first()
+                        if (continuation.isActive) continuation.resume(vector)
+                    } catch (e: Exception) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(
+                                if (e is AgentApiException) e
+                                else AgentApiException("Could not read the embedding reply: ${e.message ?: "unknown error"}")
+                            )
+                        }
+                    }
+                }
+            })
+        }
+    }
+
     private fun httpErrorMessage(code: Int, raw: String): String {
         val detail = runCatching {
             val json = JSONObject(raw)
@@ -168,6 +257,41 @@ class OpenAiClient {
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        /** Parses OpenAI-compatible embedding vectors from `data[i].embedding`. */
+        internal fun parseEmbeddings(raw: String, expected: Int = 1): List<FloatArray> {
+            val root = try {
+                JSONObject(raw)
+            } catch (e: JSONException) {
+                throw AgentApiException("The embedding endpoint returned a non-JSON response. Check that the URL points to an OpenAI-compatible API.")
+            }
+            val data = root.optJSONArray("data")
+                ?: throw AgentApiException("The embedding response has no data. Check that the endpoint supports /embeddings and the model ID.")
+            if (data.length() < expected) {
+                throw AgentApiException("The embedding response returned ${data.length()} vectors, expected $expected.")
+            }
+            val result = ArrayList<FloatArray>(expected)
+            for (i in 0 until expected) {
+                val item = data.optJSONObject(i)
+                    ?: throw AgentApiException("The embedding response has a malformed data[$i] entry.")
+                val arr = item.optJSONArray("embedding")
+                    ?: throw AgentApiException("The embedding response is missing data[$i].embedding.")
+                if (arr.length() == 0) throw AgentApiException("The embedding response returned an empty vector.")
+                val vector = FloatArray(arr.length())
+                for (j in 0 until arr.length()) {
+                    val value = arr.optDouble(j, Double.NaN)
+                    if (value.isNaN() || value.isInfinite()) {
+                        throw AgentApiException("The embedding response contains a non-numeric value.")
+                    }
+                    vector[j] = value.toFloat()
+                }
+                if (result.isNotEmpty() && vector.size != result[0].size) {
+                    throw AgentApiException("The embedding response returned vectors of different sizes.")
+                }
+                result.add(vector)
+            }
+            return result
+        }
 
         internal fun parseChatContent(raw: String): String {
             val root = try {

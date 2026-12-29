@@ -47,7 +47,11 @@ private data class ProviderDraft(
     val model: String = "",
     val apiKey: String = "",
     val createdAt: Long = 0L,
-    val hasStoredKey: Boolean = false
+    val hasStoredKey: Boolean = false,
+    val embedBaseUrl: String = "",
+    val embedModel: String = "",
+    val embedApiKey: String = "",
+    val hasStoredEmbedKey: Boolean = false
 )
 
 @Composable
@@ -91,7 +95,10 @@ fun ModelsTab(
                         model = provider.model,
                         apiKey = "",
                         createdAt = provider.createdAt,
-                        hasStoredKey = provider.apiKey.isNotBlank()
+                        hasStoredKey = provider.apiKey.isNotBlank(),
+                        embedBaseUrl = provider.embedBaseUrl,
+                        embedModel = provider.embedModel,
+                        hasStoredEmbedKey = provider.embedApiKey.isNotBlank()
                     )
                 )
             },
@@ -103,7 +110,16 @@ fun ModelsTab(
             onChange = { draft = it },
             onBack = { closeEditor() },
             validate = { d ->
-                store.validationError(d.baseUrl, d.model, d.apiKey, d.hasStoredKey)
+                store.validationError(
+                    baseUrl = d.baseUrl,
+                    model = d.model,
+                    apiKeyInput = d.apiKey,
+                    hasExistingKey = d.hasStoredKey,
+                    embedBaseUrl = d.embedBaseUrl,
+                    embedModel = d.embedModel,
+                    embedApiKeyInput = d.embedApiKey,
+                    hasExistingEmbedKey = d.hasStoredEmbedKey
+                )
             },
             onSave = { d ->
                 val cleanUrl = d.baseUrl.trim().trimEnd('/')
@@ -115,7 +131,10 @@ fun ModelsTab(
                         baseUrl = cleanUrl,
                         model = cleanModel,
                         apiKey = d.apiKey.trim(),
-                        createdAt = if (d.createdAt > 0L) d.createdAt else System.currentTimeMillis()
+                        createdAt = if (d.createdAt > 0L) d.createdAt else System.currentTimeMillis(),
+                        embedBaseUrl = d.embedBaseUrl.trim().trimEnd('/'),
+                        embedModel = d.embedModel.trim(),
+                        embedApiKey = d.embedApiKey.trim()
                     )
                 )
                 closeEditor()
@@ -245,6 +264,16 @@ private fun ProviderRow(
                     fontSize = 11.sp,
                     maxLines = 1
                 )
+                if (provider.hasEmbedding) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Embeddings ${provider.embedModel}",
+                        color = Muted,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             if (active) {
@@ -377,6 +406,47 @@ private fun ProviderEditor(
             fontFamily = SpaceGrotesk,
             fontSize = 12.sp,
             lineHeight = 17.sp
+        )
+
+        Spacer(Modifier.height(26.dp))
+        GlassDivider()
+        Spacer(Modifier.height(20.dp))
+        SectionLabel("EMBEDDING MODEL", "OPTIONAL")
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Powers loop detection and routine recall. It never plans actions. Leave the model blank to keep both off. For Ollama on your LAN, enter nomic-embed-text and leave the endpoint and key empty to reuse the chat ones.",
+            color = Muted,
+            fontFamily = SpaceGrotesk,
+            fontSize = 12.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(16.dp))
+        GlassField(
+            label = "EMBEDDING MODEL",
+            value = draft.embedModel,
+            onValueChange = { onChange(draft.copy(embedModel = it)); error = null },
+            placeholder = "nomic-embed-text",
+            imeAction = ImeAction.Next
+        )
+        Spacer(Modifier.height(16.dp))
+        GlassField(
+            label = "EMBEDDING ENDPOINT (OPTIONAL)",
+            value = draft.embedBaseUrl,
+            onValueChange = { onChange(draft.copy(embedBaseUrl = it)); error = null },
+            placeholder = "Same as the chat endpoint",
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Next
+        )
+        Spacer(Modifier.height(16.dp))
+        GlassField(
+            label = "EMBEDDING API KEY (OPTIONAL)",
+            value = draft.embedApiKey,
+            onValueChange = { onChange(draft.copy(embedApiKey = it)); error = null },
+            placeholder = if (draft.hasStoredEmbedKey) "Saved. Leave blank to keep it." else "Same as the chat key",
+            secret = true,
+            keyboardType = KeyboardType.Password,
+            imeAction = ImeAction.Done,
+            onDone = submit
         )
 
         error?.let { message ->

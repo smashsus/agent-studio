@@ -53,12 +53,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.smashsus.agentstudio.accessibility.AgentAccessibilityService
 import com.smashsus.agentstudio.data.Provider
+import com.smashsus.agentstudio.data.Routine
 import com.smashsus.agentstudio.overlay.AgentOverlayService
 
 @Composable
 fun AgentTab(
     running: Boolean,
     activeProvider: Provider?,
+    loadRoutines: () -> List<Routine>,
+    onDeleteRoutine: (String) -> Unit,
     onOpenModels: () -> Unit,
     onOpenOverlay: () -> Unit
 ) {
@@ -68,6 +71,7 @@ fun AgentTab(
     val startScale = rememberPressScale(startInteraction)
 
     var refreshTick by remember { mutableIntStateOf(0) }
+    var routinesVersion by remember { mutableIntStateOf(0) }
     var pendingStart by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
@@ -87,6 +91,8 @@ fun AgentTab(
             PackageManager.PERMISSION_GRANTED
     }
     val active = activeProvider
+    val routines = remember(refreshTick, routinesVersion, active?.id) { loadRoutines() }
+    val embeddingReady = active?.embeddingReady == true
     val modelReady = active?.isComplete == true
     val readyCount = listOf(screenAccess, overlayAccess, modelReady).count { it }
 
@@ -344,15 +350,90 @@ fun AgentTab(
 
         Spacer(Modifier.height(22.dp))
         GlassDivider()
+        Spacer(Modifier.height(22.dp))
+        SectionLabel("MEMORY", if (embeddingReady) "ON" else "OFF")
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = if (embeddingReady) {
+                "Loop detection and routine recall use ${active?.embedModel.orEmpty()}. Each command and screen label is embedded to spot stuck screens and to replay plans from similar past commands."
+            } else {
+                "Add an embedding model such as nomic-embed-text to the active provider to turn on loop detection and routine recall. The agent works the same without it."
+            },
+            color = SoftText,
+            fontFamily = SpaceGrotesk,
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        if (!embeddingReady) {
+            Spacer(Modifier.height(10.dp))
+            TagButton(text = "ADD EMBEDDING MODEL", onClick = onOpenModels)
+        }
+        if (routines.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            SectionLabel("SAVED ROUTINES", "${routines.size} ON DEVICE")
+            Spacer(Modifier.height(4.dp))
+            routines.asReversed().forEach { routine ->
+                RoutineRow(routine = routine, onDelete = {
+                    onDeleteRoutine(routine.id)
+                    routinesVersion++
+                })
+                GlassDivider()
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        GlassDivider()
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "Screens and commands are sent to the provider you select. The agent can make mistakes; review its actions and stop it from the console, the notification or this screen.",
+            text = "Screens and commands are sent to the provider you select. Saved routines stay on this device. The agent can make mistakes; review its actions and stop it from the console, the notification or this screen.",
             color = Muted,
             fontFamily = SpaceGrotesk,
             fontSize = 12.sp,
             lineHeight = 18.sp
         )
         Spacer(Modifier.height(118.dp))
+    }
+}
+
+@Composable
+private fun RoutineRow(routine: Routine, onDelete: () -> Unit) {
+    var confirming by remember(routine.id) { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = routine.command,
+                color = InkText,
+                fontFamily = SpaceGrotesk,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                maxLines = 2
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "${routine.steps.size} steps, used ${routine.uses}x",
+                color = Muted,
+                fontFamily = JetBrainsMono,
+                fontSize = 11.sp
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        if (confirming) {
+            TagButton(text = "CANCEL", onClick = { confirming = false })
+            Spacer(Modifier.width(6.dp))
+            TagButton(
+                text = "REMOVE",
+                onClick = {
+                    confirming = false
+                    onDelete()
+                },
+                danger = true
+            )
+        } else {
+            TagButton(text = "DELETE", onClick = { confirming = true })
+        }
     }
 }
 

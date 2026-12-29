@@ -2,7 +2,6 @@ package com.smashsus.agentstudio.data
 
 import android.content.Context
 import com.smashsus.agentstudio.net.AgentConfig
-import com.smashsus.agentstudio.net.EndpointUrls
 
 /**
  * Stores any number of model providers in SharedPreferences. API keys are encrypted individually
@@ -37,8 +36,13 @@ class AgentStore(context: Context) {
     fun upsert(provider: Provider): Provider = synchronized(LOCK) {
         val all = providers().toMutableList()
         val existing = all.firstOrNull { it.id == provider.id }
-        val effective = if (provider.apiKey.isBlank() && existing != null) {
-            provider.copy(apiKey = existing.apiKey)
+        val effective = if (existing != null) {
+            val merged = provider.copy(
+                apiKey = provider.apiKey.ifBlank { existing.apiKey },
+                embedApiKey = provider.embedApiKey.ifBlank { existing.embedApiKey }
+            )
+            // Turning embeddings off also drops the embedding endpoint and its stored key.
+            if (merged.embedModel.isBlank()) merged.copy(embedBaseUrl = "", embedApiKey = "") else merged
         } else {
             provider
         }
@@ -67,23 +71,49 @@ class AgentStore(context: Context) {
         baseUrl: String,
         model: String,
         apiKeyInput: String,
-        hasExistingKey: Boolean = false
+        hasExistingKey: Boolean = false,
+        embedBaseUrl: String = "",
+        embedModel: String = "",
+        embedApiKeyInput: String = "",
+        hasExistingEmbedKey: Boolean = false
     ): String? {
-        val cleanUrl = baseUrl.trim()
-        val cleanModel = model.trim()
-        if (cleanUrl.isEmpty()) return "Add an API endpoint."
-        if (EndpointUrls.isRemoteHttp(cleanUrl)) {
-            return "Use https:// for remote endpoints. Plain http:// is only allowed on localhost or your LAN."
+        ProviderRules.chatError(baseUrl, model, apiKeyInput, hasExistingKey)?.let { return it }
+        return ProviderRules.embeddingError(
+            embedBaseUrl = embedBaseUrl,
+            embedModel = embedModel,
+            embedApiKeyInput = embedApiKeyInput,
+            hasExistingEmbedKey = hasExistingEmbedKey,
+            chatBaseUrl = baseUrl,
+            chatApiKey = apiKeyInput.ifBlank { if (hasExistingKey) "stored" else "" }
+        )
+    }
+
+    // ---- Routines: command + action trace + embedding, used for routine recall ----
+
+    fun routines(): List<Routine> = synchronized(LOCK) {
+        RoutineCodec.decode(prefs.getString(KEY_ROUTINES, "").orEmpty())
+    }
+
+    fun recordRoutine(command: String, steps: List<String>, vector: FloatArray): List<Routine> =
+        synchronized(LOCK) {
+            val next = RoutineMemory.record(
+                existing = routines(),
+                command = command,
+                steps = steps,
+                vector = vector.toList(),
+                now = System.currentTimeMillis()
+            )
+            prefs.edit().putString(KEY_ROUTINES, RoutineCodec.encode(next)).apply()
+            next
         }
-        runCatching { EndpointUrls.chatCompletions(cleanUrl) }.onFailure {
-            return it.message ?: "That API endpoint is not valid."
-        }
-        if (cleanModel.isEmpty()) return "Add a model ID."
-        val hasKey = apiKeyInput.isNotBlank() || hasExistingKey
-        if (!hasKey && !EndpointUrls.isLocalEndpoint(cleanUrl)) {
-            return "Add an API key for this endpoint."
-        }
-        return null
+
+    fun deleteRoutine(id: String) = synchronized(LOCK) {
+        val next = routines().filterNot { it.id == id }
+        prefs.edit().putString(KEY_ROUTINES, RoutineCodec.encode(next)).apply()
+    }
+
+    fun clearRoutines() = synchronized(LOCK) {
+        prefs.edit().remove(KEY_ROUTINES).apply()
     }
 
     private fun saveProviders(all: List<Provider>) {
@@ -115,6 +145,7 @@ class AgentStore(context: Context) {
         const val PREFS_NAME = "agent_studio_prefs"
         const val KEY_PROVIDERS = "providers_v2"
         const val KEY_ACTIVE_ID = "active_provider_id"
+        const val KEY_ROUTINES = "routines_v1"
         const val KEY_OLD_BASE_URL = "base_url"
         const val KEY_OLD_MODEL = "model"
         const val KEY_OLD_API_KEY = "api_key"

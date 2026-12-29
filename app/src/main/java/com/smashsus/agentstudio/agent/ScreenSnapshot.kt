@@ -26,6 +26,19 @@ data class ScreenSnapshot(
     val nodes: List<UiNode>,
     val truncated: Boolean = false
 ) {
+    /**
+     * Plain text used for embeddings: app name plus the visible labels, hints and view ids. Kept
+     * short so a local embedding model answers quickly.
+     */
+    fun embeddingText(): String = buildString {
+        append("App: ").append(appLabel.ifBlank { packageName.ifBlank { "unknown" } })
+        for (node in nodes) {
+            if (node.text.isNotBlank()) append('\n').append(node.text.replace('"', ' '))
+            node.hint?.takeIf { it.isNotBlank() && it != node.text }?.let { append(" (").append(it).append(')') }
+            node.viewId?.takeIf { it.isNotBlank() }?.let { append(" #").append(it) }
+        }
+    }.take(4000)
+
     /** Compact text representation sent to the model. */
     fun render(): String = buildString {
         append("App: ")

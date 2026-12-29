@@ -133,7 +133,7 @@ fun PromptTab() {
             LoopRow(
                 number = "04",
                 title = "Recheck",
-                body = "A fresh snapshot goes back to the model. One invalid reply is retried, and the run stops at ${AgentPrompt.MAX_STEPS} steps or when the model marks it done."
+                body = "A fresh snapshot goes back to the model. One invalid reply is retried, and the run stops at ${AgentPrompt.MAX_STEPS} steps or when the model marks it done. With an embedding model configured, near-identical screens trigger a nudge and three in a row stop the run."
             )
         }
 
@@ -143,7 +143,9 @@ fun PromptTab() {
         Column(Modifier.fillMaxWidth()) {
             BulletRow("Password-marked fields are skipped. The agent reads the accessibility tree, not pixels, and does not read notifications.")
             Spacer(Modifier.height(10.dp))
-            BulletRow("Snapshots and commands go only to the active provider you configure. The API key is never placed in prompts.")
+            BulletRow("Snapshots and commands go only to the active provider you configure. The API key is never placed in prompts. If an embedding model is set, the command and screen labels are also sent to its endpoint for loop detection and routine recall; leave it blank to turn both off.")
+            Spacer(Modifier.height(10.dp))
+            BulletRow("Saved routines stay on this device: each one holds a command, the action trace that completed it and its embedding vector. Delete them from the Agent tab.")
             Spacer(Modifier.height(10.dp))
             BulletRow("Prompt guardrails are not a hard technical lock. The agent can misread a screen; watch what it does and stop it at any time.")
             Spacer(Modifier.height(10.dp))

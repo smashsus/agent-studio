@@ -85,7 +85,7 @@ data class ModelPalette(
         val QWEN = ModelPalette("qwen", "Qwen", 0xFFA78BFA.toInt(), 0xFF7C5CE6.toInt(), 0xFFD0BFFF.toInt())
         val GEMMA = ModelPalette("gemma", "Gemma", 0xFFF06FA8.toInt(), 0xFF9B72CB.toInt(), 0xFF5EB1FF.toInt())
         val PHI = ModelPalette("phi", "Microsoft Phi", 0xFF1F9E93.toInt(), 0xFF4FD1C5.toInt(), 0xFF2B8A9A.toInt())
-        val GLM = ModelPalette("glm", "Zhipu GLM", 0xFF4ADE80.toInt(), 0xFF86EFAC.toInt(), 0xFF15803D.toInt())
+        val GLM = ModelPalette("glm", "Zhipu GLM", 0xFF22B45E.toInt(), 0xFF4ADE80.toInt(), 0xFF15803D.toInt())
         val KIMI = ModelPalette("kimi", "Moonshot Kimi", 0xFFD9D4FF.toInt(), 0xFF9F97E8.toInt(), 0xFF5B54A8.toInt())
         val COHERE = ModelPalette("cohere", "Cohere Command", 0xFFFF8FA3.toInt(), 0xFF5EEAD4.toInt(), 0xFF39594D.toInt())
 

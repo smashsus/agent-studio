@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -50,7 +52,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.smashsus.agentstudio.accessibility.AgentAccessibilityService
-import com.smashsus.agentstudio.data.ModelPalette
 import com.smashsus.agentstudio.data.Provider
 import com.smashsus.agentstudio.overlay.AgentOverlayService
 
@@ -58,16 +59,13 @@ import com.smashsus.agentstudio.overlay.AgentOverlayService
 fun AgentTab(
     running: Boolean,
     activeProvider: Provider?,
-    palette: ModelPalette,
     onOpenModels: () -> Unit,
     onOpenOverlay: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val accent = LocalAccent.current
-    val onAccent = LocalOnAccent.current
-    val paletteStops = palette.composeColors()
-    val heroRevealKey = "${palette.id}:${activeProvider?.id}"
+    val startInteraction = remember { MutableInteractionSource() }
+    val startScale = rememberPressScale(startInteraction)
 
     var refreshTick by remember { mutableIntStateOf(0) }
     var pendingStart by remember { mutableStateOf(false) }
@@ -172,41 +170,20 @@ fun AgentTab(
         PageHeader(overline = "AGENT STUDIO", title = "Command") {
             StatusCapsule(
                 text = if (running) "RUNNING" else "IDLE",
-                color = if (running) Success else Muted
+                color = if (running) InkText else Muted
             )
         }
         Spacer(Modifier.height(22.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "ON-DEVICE SCREEN CONTROL",
-                    color = Muted,
-                    fontFamily = JetBrainsMono,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.2.sp
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "PALETTE ${palette.label.uppercase()}",
-                    color = accent,
-                    fontFamily = JetBrainsMono,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.0.sp,
-                    maxLines = 1
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            GooeyPlus(
-                palette = palette,
-                animated = true,
-                revealKey = heroRevealKey,
-                modifier = Modifier.size(52.dp)
-            )
-        }
-        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "ON-DEVICE SCREEN CONTROL",
+            color = Muted,
+            fontFamily = JetBrainsMono,
+            fontWeight = FontWeight.Bold,
+            fontSize = 9.sp,
+            letterSpacing = 1.2.sp
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "Tell your phone\nwhat to do.",
             color = InkText,
@@ -229,13 +206,15 @@ fun AgentTab(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer { scaleX = startScale; scaleY = startScale }
                 .height(58.dp)
                 .clip(buttonShape)
-                .background(
-                    if (running) SolidColor(SoftFill)
-                    else Brush.horizontalGradient(paletteStops)
-                )
-                .clickable(onClick = onStartOrStop),
+                .background(if (running) SoftFill else InkText)
+                .clickable(
+                    interactionSource = startInteraction,
+                    indication = null,
+                    onClick = onStartOrStop
+                ),
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,7 +224,7 @@ fun AgentTab(
                 }
                 Text(
                     text = if (running) "Stop agent" else "Start agent",
-                    color = if (running) InkText else onAccent,
+                    color = if (running) InkText else OnAccent,
                     fontFamily = SpaceGrotesk,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp
@@ -386,14 +365,13 @@ private fun SetupRow(
     actionLabel: String,
     onClick: () -> Unit
 ) {
-    val accent = LocalAccent.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = number,
-            color = if (active) Success else accent,
+            color = if (active) InkText else Muted,
             fontFamily = JetBrainsMono,
             fontWeight = FontWeight.Bold,
             fontSize = 10.sp,

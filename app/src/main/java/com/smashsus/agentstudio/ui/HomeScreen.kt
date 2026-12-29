@@ -1,7 +1,15 @@
 package com.smashsus.agentstudio.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,6 +69,8 @@ fun HomeScreen() {
         OverlayRuntime.setSettings(overlayStore.load())
     }
 
+    // The app chrome stays black and white. The active model's palette is only pushed to the
+    // floating console and shown in the Overlay tab preview.
     val palette = remember(activeProvider) {
         activeProvider?.let { ModelPalette.forModel(it.model, it.baseUrl) } ?: ModelPalette.DEFAULT
     }
@@ -79,13 +90,31 @@ fun HomeScreen() {
         OverlayRuntime.setSettings(clean)
     }
 
-    ProvideModelPalette(palette) {
-        Box(Modifier.fillMaxSize().background(Ink)) {
-            when (tab) {
+    Box(Modifier.fillMaxSize().background(Ink)) {
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                val direction = if (forward) 1 else -1
+                (
+                    fadeIn(animationSpec = tween(durationMillis = 200, delayMillis = 30)) +
+                        slideInHorizontally(animationSpec = tween(durationMillis = 260)) { width ->
+                            (width * 0.05f * direction).toInt()
+                        }
+                    ) togetherWith (
+                    fadeOut(animationSpec = tween(durationMillis = 130)) +
+                        slideOutHorizontally(animationSpec = tween(durationMillis = 150)) { width ->
+                            (-width * 0.04f * direction).toInt()
+                        }
+                    )
+            },
+            label = "tab",
+            modifier = Modifier.fillMaxSize()
+        ) { current ->
+            when (current) {
                 AppTab.Agent -> AgentTab(
                     running = running,
                     activeProvider = activeProvider,
-                    palette = palette,
                     onOpenModels = { tab = AppTab.Models },
                     onOpenOverlay = { tab = AppTab.Overlay }
                 )
@@ -114,14 +143,14 @@ fun HomeScreen() {
                 )
                 AppTab.Prompt -> PromptTab()
             }
+        }
 
-            if (!(tab == AppTab.Models && editorOpen)) {
-                Dock(
-                    current = tab,
-                    onSelect = { tab = it },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-            }
+        if (!(tab == AppTab.Models && editorOpen)) {
+            Dock(
+                current = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 }
@@ -163,26 +192,32 @@ private fun RowScope.DockItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val accent = LocalAccent.current
     val shape = RoundedCornerShape(16.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction)
     Column(
         modifier = Modifier
             .weight(1f)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
-            .background(if (selected) accent.copy(alpha = 0.10f) else Ink)
-            .clickable(onClick = onClick)
+            .background(if (selected) SoftFill else Ink)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TabGlyph(
             kind = item.glyph,
-            color = if (selected) accent else Muted,
+            color = if (selected) InkText else Muted,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.height(5.dp))
         Text(
             text = item.label,
-            color = if (selected) accent else Muted,
+            color = if (selected) InkText else Muted,
             fontFamily = JetBrainsMono,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             fontSize = 9.sp,

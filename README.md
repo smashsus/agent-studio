@@ -16,12 +16,12 @@
 - **Acts through a small, fixed action set.** Tap, long-press, type, submit, scroll, Back, Home, Recents, Notifications, open an installed app, open a URL and wait. The model returns JSON; it never runs code on the phone.
 - **Batches safe moves, then re-reads the screen.** For example: tap a search box, type a query, submit it. Screen-changing actions such as scroll, Back, Home or opening an app end the batch so the next decision uses fresh node IDs.
 - **Stores multiple providers.** Keep any number of OpenAI-compatible endpoints (OpenAI, OpenRouter, a local Ollama/llama.cpp server, a proxy) on-device, name them, edit them, and switch the active one with one tap. API keys are encrypted individually with Android Keystore AES-GCM.
-- **Tints itself from the active model.** Each provider maps to a colour palette: white/silver for OpenAI (ChatGPT), orange for Anthropic Claude, a rainbow gradient for Gemini, blue for DeepSeek, and distinct palettes for open-weight families (Llama, Mistral, Qwen, Gemma, Phi, GLM, Kimi, Cohere) with a teal-green fallback for local or unrecognised endpoints. The app backdrop, buttons, Gooey Plus mark and floating console all follow the active provider's palette, and change live when you switch providers.
-- **Gooey Plus mark with reveal.** The floating console and the app's hero, provider list, editor and overlay preview use a Gooey Plus: a soft plus with filleted arms and droplets filled with the model's gradient. Switching provider or opening a page replays a 700 ms reveal as the droplets swing in and the plus springs up, then it stays still.
+- **The floating console wears the model's colours.** Each provider maps to a palette: white/silver for OpenAI (ChatGPT), orange for Anthropic Claude, a rainbow gradient for Gemini, blue for DeepSeek, and distinct palettes for open-weight families (Llama, Mistral, Qwen, Gemma, Phi, GLM, Kimi, Cohere), with a teal-green fallback for local or unrecognised endpoints. The floating console's gradient, status label, send button and Gooey Plus mark follow the active provider and restyle live when you switch. The app itself stays black and white.
+- **Gooey Plus mark, only on the floating console.** The console header carries an animated Gooey Plus: a soft plus with filleted arms and orbiting droplets filled with the model's gradient. It is not used in the app chrome; the Overlay tab's preview mock shows it so you can see what the console will look like.
 - **Lets you customise the floating console.** Width, opacity, corner radius, accent colour, auto-collapse while working, start-at-bottom, and drag-anywhere positioning — all with a live preview and applied to the running overlay without restarting it. By default the console matches the active model's palette; turn off **Match active model** to pick a fixed accent swatch instead.
 - **Toasts on open and close.** A short confirmation appears when the floating console opens and when it closes, in addition to the persistent notification and the in-app status capsule.
 - **Shows the exact system prompt.** The **Prompt** tab displays the full system message sent before every step, with a copy button, the step and memory limits, the action loop and the privacy boundaries.
-- **Stays out of the way.** A floating glass console shows status and recent actions, collapses to a slim top bar while the agent works, and only takes keyboard focus while you are typing a command.
+- **Stays out of the way.** A floating dark console shows status and recent actions, collapses to a slim top bar while the agent works, and only takes keyboard focus while you are typing a command.
 - **Stops when you say so.** Press `×` on the console, use **Stop agent** in the notification, or press **Stop agent** in the app. Sending a new command while one is running cancels the old run and starts fresh.
 
 ### First release scope
@@ -30,11 +30,13 @@ This APK is **screen control with text commands**. Voice input, local speech rec
 
 ## Interface
 
-The app is **flat on a white background**: no cards, no translucent panels, no ambient gradients. Sections sit directly on white and are separated by hairline rules, typography and spacing. A plain white bottom nav bar holds the active tab in an accent-tinted capsule, sliders are thin tracks with a round accent thumb, and accent colours for labels, switches, fields and the Gooey Plus mark are derived from the active provider's model palette. Palettes with a near-white primary (OpenAI) fall back to charcoal ink and silver fills so they stay visible on white.
+The app is **black and white on white**: pure white background, near-black primary (`#0F1214`), grey secondary, hairline rules, soft grey fills, and no cards, gradients or coloured chrome. Model colours appear only inside the floating console and the Overlay tab's live preview of it. The status and navigation bars use dark icons on white.
 
-### Smoothness
+### Motion
 
-The Gooey Plus mark animates only during its short reveal and is static afterwards, so no Canvas invalidates per frame while the app is idle. The previous ambient-gradient backdrop and frosted-card layers are gone, which removes the full-screen gradient redraws and layered alpha compositing that made the first screen sluggish on launch.
+- Switching tabs uses a short cross-fade with a small horizontal slide (about 220 ms); sub-pages do not animate on scroll.
+- Buttons, tag buttons and dock items spring-scale to 96.5% while pressed.
+- The Gooey Plus in the Overlay preview plays one 700 ms reveal and then stays still. There are no infinite animations in the app, so nothing invalidates per frame while idle.
 
 | Tab | What lives there |
 | --- | --- |
@@ -66,8 +68,8 @@ The agent loop is a small Kotlin coroutine in `agent/AgentEngine.kt`. It keeps a
 | `.../ui/ModelsTab.kt` | Provider list, add/edit form, validation |
 | `.../ui/OverlayTab.kt` | Live overlay preview and customisation controls |
 | `.../ui/PromptTab.kt` | System prompt inspector and loop notes |
-| `.../ui/Glass.kt`, `AgentTheme.kt` | Glass components, sliders, fields, dock glyphs, theme, palette composition locals |
-| `.../ui/GooeyPlus.kt` | Compose Gooey Plus mark with reveal animation |
+| `.../ui/Glass.kt`, `AgentTheme.kt` | Monochrome components, sliders, fields, dock glyphs, theme |
+| `.../ui/GooeyPlus.kt` | Compose Gooey Plus mark used in the overlay preview |
 | `.../data/ModelPalette.kt` | Model-family → colour palette mapping |
 | `.../overlay/AgentOverlayService.kt` | Foreground service, window flags, drag/resize, live settings |
 | `.../overlay/OverlayPanel.kt` | Programmatic floating console: collapsed bar, console, typing mode, glass appearance, model tint |
@@ -130,5 +132,5 @@ The debug build uses `debug.keystore` at the repo root; CI generates one if it i
 ## Credits
 
 - Inspired by [BUADive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeell: a fast, local-first computer-use agent for desktop. Agent Studio brings the same DOM-first, act-and-recheck idea to Android's accessibility tree.
-- Interface direction inspired by [Square](https://github.com/Lelonio/Square): glass surfaces, ambient gradients, dock navigation and tactile sliders. No Square code is used.
+- Early interface direction inspired by [Square](https://github.com/Lelonio/Square): dock navigation and tactile sliders. No Square code is used.
 - Fonts: Space Grotesk and JetBrains Mono (SIL Open Font License).

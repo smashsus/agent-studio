@@ -1,6 +1,11 @@
 package com.smashsus.agentstudio.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -30,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,6 +58,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 val PillShape = RoundedCornerShape(percent = 50)
+
+/**
+ * Press feedback for tappable surfaces: a short spring scale-down while held. It is a one-shot
+ * state animation, so nothing runs while the finger is up.
+ */
+@Composable
+fun rememberPressScale(interaction: MutableInteractionSource, enabled: Boolean = true): Float {
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.965f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
+        label = "press-scale"
+    )
+    return scale
+}
 
 @Composable
 fun GlassDivider(modifier: Modifier = Modifier) {
@@ -81,11 +102,19 @@ fun TagButton(
         filled -> LocalOnAccent.current
         else -> InkText
     }
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction, enabled)
     Box(
         modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(background)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
+            )
             .padding(horizontal = 13.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -116,8 +145,11 @@ fun GlassButton(
         prominent -> LocalOnAccent.current
         else -> InkText
     }
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction, enabled)
     Box(
         modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(
                 when {
@@ -126,7 +158,12 @@ fun GlassButton(
                     else -> SoftFill
                 }
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
+            )
             .padding(horizontal = 18.dp, vertical = 15.dp),
         contentAlignment = Alignment.Center
     ) {

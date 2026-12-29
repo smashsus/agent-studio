@@ -4,10 +4,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Back window: a white frame -->
     <path
-        android:fillColor="#FF6B35"
-        android:pathData="M30,24h48a8,8 0,0 1,8 8v44a8,8 0,0 1,-8 8h-48a8,8 0,0 1,-8 -8v-44a8,8 0,0 1,8 -8z" />
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M38,28h20a8,8 0,0 1,8 8v12a8,8 0,0 1,-8 8h-20a8,8 0,0 1,-8 -8v-12a8,8 0,0 1,8 -8zM39,33h18a4,4 0,0 1,4 4v10a4,4 0,0 1,-4 4h-18a4,4 0,0 1,-4 -4v-10a4,4 0,0 1,4 -4z" />
+    <!-- Cut-out so the front window reads as sitting above the back one -->
     <path
-        android:fillColor="#0B0D0F"
-        android:pathData="M54,35L73,73H65L61.5,65H46.5L43,73H35ZM54,48.5L49,57H59Z" />
+        android:fillColor="#0C0E10"
+        android:pathData="M51,42h20a11,11 0,0 1,11 11v14a11,11 0,0 1,-11 11h-20a11,11 0,0 1,-11 -11v-14a11,11 0,0 1,11 -11z" />
+    <!-- Front floating window -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52,46h18a8,8 0,0 1,8 8v12a8,8 0,0 1,-8 8h-18a8,8 0,0 1,-8 -8v-12a8,8 0,0 1,8 -8z" />
 </vector>

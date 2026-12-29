@@ -145,7 +145,7 @@ private fun ProvidersList(
         PageHeader(overline = "MODELS", title = "Providers") {
             StatusCapsule(
                 text = "${providers.size} SAVED",
-                color = if (providers.isEmpty()) Muted else Success
+                color = if (providers.isEmpty()) Muted else InkText
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -220,13 +220,6 @@ private fun ProviderRow(
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GooeyPlus(
-                palette = palette,
-                animated = active,
-                revealKey = "${provider.id}:${palette.id}",
-                modifier = Modifier.size(40.dp)
-            )
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = provider.displayName,
@@ -247,7 +240,7 @@ private fun ProviderRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = "${palette.label} / ${provider.host ?: provider.baseUrl.ifBlank { "No endpoint" }}",
-                    color = Color(palette.inkAccent),
+                    color = Muted,
                     fontFamily = JetBrainsMono,
                     fontSize = 11.sp,
                     maxLines = 1
@@ -255,7 +248,7 @@ private fun ProviderRow(
             }
             Spacer(Modifier.width(10.dp))
             if (active) {
-                StatusCapsule(text = "ACTIVE", color = Success)
+                StatusCapsule(text = "ACTIVE", color = InkText)
             } else {
                 TagButton(text = "USE", onClick = onActivate, filled = true)
             }
@@ -414,13 +407,6 @@ private fun PalettePreview(model: String, baseUrl: String) {
     val palette = remember(model, baseUrl) { ModelPalette.forModel(model, baseUrl) }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GooeyPlus(
-                palette = palette,
-                animated = true,
-                revealKey = palette.id,
-                modifier = Modifier.size(44.dp)
-            )
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = palette.label,
@@ -432,7 +418,7 @@ private fun PalettePreview(model: String, baseUrl: String) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "App and console tint themselves from this palette.",
+                    text = "Palette the floating console uses for this model. The app itself stays black and white.",
                     color = Muted,
                     fontFamily = SpaceGrotesk,
                     fontSize = 12.sp,

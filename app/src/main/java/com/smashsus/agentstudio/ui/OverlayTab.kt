@@ -42,7 +42,7 @@ fun OverlayTab(
     running: Boolean,
     onChange: (OverlaySettings) -> Unit
 ) {
-    val accent = effectiveAccent(settings, palette)
+    val controlAccent = LocalAccent.current
     val paletteLabel = palette.label
 
     Column(
@@ -57,7 +57,7 @@ fun OverlayTab(
         PageHeader(overline = "FLOATING WINDOW", title = "Overlay") {
             StatusCapsule(
                 text = if (running) "LIVE" else "PREVIEW",
-                color = if (running) Success else Muted
+                color = if (running) InkText else Muted
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -82,7 +82,7 @@ fun OverlayTab(
                 valueLabel = "${settings.widthDp} dp",
                 value = settings.widthDp.toFloat(),
                 range = OverlaySettings.MIN_WIDTH_DP.toFloat()..OverlaySettings.MAX_WIDTH_DP.toFloat(),
-                accent = accent,
+                accent = controlAccent,
                 onChange = { onChange(settings.copy(widthDp = it.roundToInt())) }
             )
             GlassDivider()
@@ -91,7 +91,7 @@ fun OverlayTab(
                 valueLabel = "${settings.opacityPercent}%",
                 value = settings.opacityPercent.toFloat(),
                 range = OverlaySettings.MIN_OPACITY.toFloat()..OverlaySettings.MAX_OPACITY.toFloat(),
-                accent = accent,
+                accent = controlAccent,
                 onChange = { onChange(settings.copy(opacityPercent = it.roundToInt())) }
             )
             GlassDivider()
@@ -100,7 +100,7 @@ fun OverlayTab(
                 valueLabel = "${settings.cornerDp} dp",
                 value = settings.cornerDp.toFloat(),
                 range = OverlaySettings.MIN_CORNER_DP.toFloat()..OverlaySettings.MAX_CORNER_DP.toFloat(),
-                accent = accent,
+                accent = controlAccent,
                 onChange = { onChange(settings.copy(cornerDp = it.roundToInt())) }
             )
         }
@@ -113,7 +113,7 @@ fun OverlayTab(
                 title = "Collapse while working",
                 subtitle = "Fold the console into a slim bar when a command starts.",
                 checked = settings.autoCollapse,
-                accent = accent,
+                accent = controlAccent,
                 onChange = { onChange(settings.copy(autoCollapse = it)) }
             )
             GlassDivider()
@@ -121,7 +121,7 @@ fun OverlayTab(
                 title = "Start near the bottom",
                 subtitle = "Place the console low on screen until you drag it somewhere else.",
                 checked = settings.startAtBottom,
-                accent = accent,
+                accent = controlAccent,
                 onChange = {
                     onChange(
                         settings.copy(
@@ -177,7 +177,7 @@ fun OverlayTab(
                 title = "Match active model",
                 subtitle = "Use the model family's colours. ChatGPT white, Claude orange, Gemini rainbow, DeepSeek blue and greens for open models.",
                 checked = settings.followModel,
-                accent = accent,
+                accent = controlAccent,
                 onChange = { onChange(settings.copy(followModel = it)) }
             )
             GlassDivider()
@@ -243,15 +243,15 @@ fun OverlayTab(
     }
 }
 
-private fun effectiveAccent(settings: OverlaySettings, palette: ModelPalette): Color =
-    if (settings.followModel) Color(palette.inkAccent) else Color(settings.accentArgb)
+private fun overlayAccent(settings: OverlaySettings, palette: ModelPalette): Color =
+    if (settings.followModel) Color(palette.primary) else Color(settings.accentArgb)
 
 @Composable
 private fun OverlayPreview(settings: OverlaySettings, palette: ModelPalette) {
-    val accent = effectiveAccent(settings, palette)
+    val accent = overlayAccent(settings, palette)
     val shape = RoundedCornerShape(settings.cornerDp.dp)
     val alpha = settings.opacityPercent / 100f
-    val tintColors = if (settings.followModel) palette.composeColors() else listOf(accent, accent)
+    val tintColors = if (settings.followModel) palette.colors.map { Color(it) } else listOf(accent, accent)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -340,7 +340,7 @@ private fun OverlayPreview(settings: OverlaySettings, palette: ModelPalette) {
                 ) {
                     Text(
                         text = "SEND",
-                        color = Color.White,
+                        color = if (settings.followModel) Color(palette.onPrimary) else Color.White,
                         fontFamily = JetBrainsMono,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,

@@ -4,7 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -19,7 +18,7 @@ val Ink = Color(0xFFFFFFFF)
 val InkText = Color(0xFF0F1214)
 val SoftText = Color(0xFF3B4449)
 val Muted = Color(0xFF7B868C)
-val Accent = Color(0xFFC9562A)
+val Accent = Color(0xFF0F1214)
 val OnAccent = Color(0xFFFFFFFF)
 val Success = Color(0xFF2E9B4F)
 val Warn = Color(0xFFA96A12)
@@ -36,17 +35,6 @@ val LocalOnAccent = staticCompositionLocalOf { OnAccent }
 
 /** Fill colours for gradients and the Gooey mark on a white surface. */
 fun ModelPalette.composeColors(): List<Color> = surfaceColors.map { Color(it) }
-
-/** Makes the active model's palette available to every component below [content]. */
-@Composable
-fun ProvideModelPalette(palette: ModelPalette, content: @Composable () -> Unit) {
-    CompositionLocalProvider(
-        LocalModelPalette provides palette,
-        LocalAccent provides Color(palette.inkAccent),
-        LocalOnAccent provides Color(palette.onAccent),
-        content = content
-    )
-}
 
 private val AgentColors = lightColorScheme(
     primary = Accent,

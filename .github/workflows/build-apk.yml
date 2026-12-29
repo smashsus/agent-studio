@@ -3,6 +3,7 @@ name: Build Agent Studio APK
 on:
   push:
     branches: ["main", "master"]
+    tags: ["v*"]
   pull_request:
     branches: ["main", "master"]
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Ensure Debug Keystore
+      - name: Ensure Signing Keystore
         run: |
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair \
@@ -45,7 +46,7 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=Agent Studio, O=Agent Studio, C=US"
           fi
 
       - name: Run unit tests
@@ -62,9 +63,83 @@ jobs:
       - name: Build Debug APK
         run: gradle :app:assembleDebug
 
-      - name: Upload APK Artifact
+      - name: Build Release APK
+        run: gradle :app:assembleRelease
+
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: agent-studio-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-studio-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-studio-release-apk
+          path: dist/release
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-studio-debug-apk
+          path: dist/debug
+
+      - name: Prepare assets and checksums
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          mkdir -p out
+          cp dist/release/app-release.apk "out/Agent-Studio-v${VERSION}.apk"
+          cp dist/debug/app-debug.apk "out/Agent-Studio-v${VERSION}-debug.apk"
+          cd out
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          cat > notes.md <<EOF
+          **Agent Studio v${VERSION}** is an on-device Android computer-use agent: give it a task in plain text, it reads the current screen through Android Accessibility and taps, scrolls, types and navigates apps to finish it.
+
+          **Assets**
+          - \`Agent-Studio-v${VERSION}.apk\` — release build, signed and ready to install. Recommended.
+          - \`Agent-Studio-v${VERSION}-debug.apk\` — debug build with the same signature, for bug reports.
+          - \`SHA256SUMS.txt\` — checksums for both APKs.
+
+          **Install**
+          1. Download \`Agent-Studio-v${VERSION}.apk\` on your Android 8.0+ device.
+          2. Allow "Install unknown apps" for your browser or file manager if asked.
+          3. Open Agent Studio, add an OpenAI-compatible provider, enable Accessibility and Display over other apps, then tap Start agent.
+
+          **Notes**
+          - Bring your own OpenAI-compatible chat endpoint (OpenAI, OpenRouter, Ollama on your LAN, llama.cpp). Optional embedding model for loop detection and routine recall: \`nomic-embed-text\`.
+          - API keys are encrypted on-device with Android Keystore and are never placed in prompts.
+          - This build is text-command screen control. Voice, vision and background autonomy are not included.
+          EOF
+          gh release create "$TAG" out/*.apk out/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Agent Studio v${VERSION} — Android Screen Control Agent" \
+            --notes-file notes.md \
+            --generate-notes \
+            --latest

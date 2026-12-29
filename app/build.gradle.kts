@@ -17,11 +17,22 @@ android {
 
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      // Use the upload key when its secrets are configured; otherwise sign with the shared
+      // debug keystore committed to the repo so every build has one stable, updatable signature.
+      val envPath = System.getenv("KEYSTORE_PATH")
+      val envStore = System.getenv("STORE_PASSWORD")
+      val envKey = System.getenv("KEY_PASSWORD")
+      if (!envPath.isNullOrBlank() && !envStore.isNullOrBlank() && !envKey.isNullOrBlank()) {
+        storeFile = file(envPath)
+        storePassword = envStore
+        keyAlias = "upload"
+        keyPassword = envKey
+      } else {
+        storeFile = file("${rootDir}/debug.keystore")
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
+      }
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")

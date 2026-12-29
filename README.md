@@ -1,148 +1,364 @@
+<div align="center">
+
 # Agent Studio
 
-**An Android computer-use agent in the spirit of [BUADive](https://github.com/AliSharjeell/BUADive).**
+**An Android computer-use agent. Tell your phone what to do; it reads the screen and does it.**
 
-> **Project purpose has changed.** Agent Studio began as a general AI chat and workspace app. It has been rebuilt from scratch as a focused on-device Android computer-use agent: you give it a task in plain text, it reads the current screen through Android Accessibility, and it taps, scrolls, types and navigates apps to get the job done. The old chat, workspace, GitHub, MCP, skills and multi-agent code has been removed.
+A focused, on-device screen-control agent in the spirit of [BUADive](https://github.com/AliSharjeell/BUADive). Connect any OpenAI-compatible model, type a task in plain text, and Agent Studio reads the current screen through Android Accessibility and taps, types, scrolls and navigates apps until the job is done. No voice, no vision, no workspace bloat — just a black-and-white app, a floating console that takes the active model's colours, and optional embedding memory powered by `nomic-embed-text`.
 
 [![Platform](https://img.shields.io/badge/Platform-Android_8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://www.android.com/)
 [![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![UI](https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Agent](https://img.shields.io/badge/Agent-Screen_Control-0F1214?style=for-the-badge&logo=android&logoColor=white)](https://github.com/smashsus/agent-studio/releases/latest)
+
+[![Latest Release](https://img.shields.io/github/v/release/smashsus/agent-studio?style=flat-square)](https://github.com/smashsus/agent-studio/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/smashsus/agent-studio/total?style=flat-square&label=total%20downloads&color=2ea44f)](https://github.com/smashsus/agent-studio/releases)
+[![Latest Downloads](https://img.shields.io/github/downloads/smashsus/agent-studio/latest/total?style=flat-square&label=latest%20release%20downloads)](https://github.com/smashsus/agent-studio/releases/latest)
+[![Stars](https://img.shields.io/github/stars/smashsus/agent-studio?style=flat-square)](https://github.com/smashsus/agent-studio/stargazers)
+[![Issues](https://img.shields.io/github/issues/smashsus/agent-studio?style=flat-square)](https://github.com/smashsus/agent-studio/issues)
+[![Build](https://img.shields.io/github/actions/workflow/status/smashsus/agent-studio/build-apk.yml?branch=main&style=flat-square&label=build)](https://github.com/smashsus/agent-studio/actions/workflows/build-apk.yml)
+
+<br/>
+
+[![Download APK](https://img.shields.io/badge/Download_for_Android-Latest_APK-2ea44f?style=for-the-badge&logo=android&logoColor=white)](https://github.com/smashsus/agent-studio/releases/latest)
+
+<sub>No source build required. Download the release APK straight from GitHub Releases.</sub>
+
+</div>
 
 ---
 
-## What it does
+## Download tracker
 
-- **Reads the screen as a compact accessibility tree.** Every visible control gets a numbered ID, its text, type, state, bounds and supported actions. Password fields are skipped.
-- **Acts through a small, fixed action set.** Tap, long-press, type, submit, scroll, Back, Home, Recents, Notifications, open an installed app, open a URL and wait. The model returns JSON; it never runs code on the phone.
-- **Batches safe moves, then re-reads the screen.** For example: tap a search box, type a query, submit it. Screen-changing actions such as scroll, Back, Home or opening an app end the batch so the next decision uses fresh node IDs.
-- **Stores multiple providers.** Keep any number of OpenAI-compatible endpoints (OpenAI, OpenRouter, a local Ollama/llama.cpp server, a proxy) on-device, name them, edit them, and switch the active one with one tap. API keys are encrypted individually with Android Keystore AES-GCM.
-- **The floating console wears the model's colours.** Each provider maps to a palette: white/silver for OpenAI (ChatGPT), orange for Anthropic Claude, a rainbow gradient for Gemini, blue for DeepSeek, and distinct palettes for open-weight families (Llama, Mistral, Qwen, Gemma, Phi, GLM, Kimi, Cohere), with a teal-green fallback for local or unrecognised endpoints. The floating console's gradient, status label, send button and Gooey Plus mark follow the active provider and restyle live when you switch. The app itself stays black and white.
-- **Gooey Plus mark, only on the floating console.** The console header carries an animated Gooey Plus: a soft plus with filleted arms and orbiting droplets filled with the model's gradient. It is not used in the app chrome; the Overlay tab's preview mock shows it so you can see what the console will look like.
-- **Lets you customise the floating console.** Width, opacity, corner radius, accent colour, auto-collapse while working, start-at-bottom, and drag-anywhere positioning — all with a live preview and applied to the running overlay without restarting it. By default the console matches the active model's palette; turn off **Match active model** to pick a fixed accent swatch instead.
-- **Toasts on open and close.** A short confirmation appears when the floating console opens and when it closes, in addition to the persistent notification and the in-app status capsule.
-- **Optional embedding model for memory (default pick: `nomic-embed-text`).** Each provider can carry a separate OpenAI-compatible embedding model — endpoint, model ID and key all fall back to the chat ones, so a LAN Ollama setup only needs `nomic-embed-text` as the model name. Embeddings never plan actions; they do two jobs around the planner:
-  - **Loop detection.** After each step the screen labels are embedded and compared with the previous screen (cosine similarity). Near-identical screens (≥ 0.975) add a "Note from the engine" telling the model its last actions had little effect, and three in a row stop the run as stuck.
-  - **Routine recall.** When a run finishes, its command embedding and action trace are saved on-device as a routine. A later, similar command (≥ 0.72) gets the old trace as a strategy hint in its first user message, so repeat tasks take fewer steps.
-  Embeddings are optional: leave the embedding model blank and the agent runs exactly as before, with only the prompt rules. Embedding calls time out after 8 seconds and any failure is ignored.
-- **Shows the exact system prompt.** The **Prompt** tab displays the full system message sent before every step, with a copy button, the step and memory limits, the action loop and the privacy boundaries.
-- **Stays out of the way.** A floating dark console shows status and recent actions, collapses to a slim top bar while the agent works, and only takes keyboard focus while you are typing a command.
-- **Stops when you say so.** Press `×` on the console, use **Stop agent** in the notification, or press **Stop agent** in the app. Sending a new command while one is running cancels the old run and starts fresh.
+Every release ships a signed release APK, a debug APK and a `SHA256SUMS.txt` file. The badges below are live counters from GitHub's release download API, so they update as people install.
 
-### First release scope
+| Tracker | Badge |
+| :--- | :--- |
+| Downloads across all releases | [![Total downloads](https://img.shields.io/github/downloads/smashsus/agent-studio/total?style=for-the-badge&label=total%20downloads&color=2ea44f)](https://github.com/smashsus/agent-studio/releases) |
+| Downloads of the latest release | [![Latest release downloads](https://img.shields.io/github/downloads/smashsus/agent-studio/latest/total?style=for-the-badge&label=latest%20release&color=2ea44f)](https://github.com/smashsus/agent-studio/releases/latest) |
+| Latest release version | [![Latest release](https://img.shields.io/github/v/release/smashsus/agent-studio?style=for-the-badge&label=latest&color=0F1214)](https://github.com/smashsus/agent-studio/releases/latest) |
 
-This APK is **screen control with text commands**. Voice input, local speech recognition, screenshots/vision and subscription-CLI sign-in are not included yet.
+### Releases
 
-## Interface
+| Version | Date | Asset | Downloads | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **v1.5.0** | 2026-12-29 | [`Agent-Studio-v1.5.0.apk`](https://github.com/smashsus/agent-studio/releases/download/v1.5.0/Agent-Studio-v1.5.0.apk) | [![v1.5.0 APK downloads](https://img.shields.io/github/downloads/smashsus/agent-studio/v1.5.0/Agent-Studio-v1.5.0.apk?style=flat-square&label=v1.5.0%20APK&color=2ea44f)](https://github.com/smashsus/agent-studio/releases/tag/v1.5.0) | Latest |
+| 1.1.0 | 2026-12-04 | [`Agent-studiov110.apk`](https://github.com/smashsus/agent-studio/releases/tag/1.1.0) | [![1.1.0 APK downloads](https://img.shields.io/github/downloads/smashsus/agent-studio/1.1.0/Agent-studiov110.apk?style=flat-square&label=1.1.0%20APK)](https://github.com/smashsus/agent-studio/releases/tag/1.1.0) | Previous workspace app |
+| v1.0.0 | 2026-11-22 | [`Agent-Studio.apk`](https://github.com/smashsus/agent-studio/releases/tag/v1.0.0) | [![v1.0.0 APK downloads](https://img.shields.io/github/downloads/smashsus/agent-studio/v1.0.0/Agent-Studio.apk?style=flat-square&label=v1.0.0%20APK)](https://github.com/smashsus/agent-studio/releases/tag/v1.0.0) | Initial workspace app |
 
-The app is **black and white on white**: pure white background, near-black primary (`#0F1214`), grey secondary, hairline rules, soft grey fills, and no cards, gradients or coloured chrome. Model colours appear only inside the floating console and the Overlay tab's live preview of it. The status and navigation bars use dark icons on white.
+> **Upgrading from 1.1.0 or an older debug build?** Uninstall the old Agent Studio once before installing v1.5.0. From v1.5.0 onward every CI build and release shares one stable signing key, so future updates install straight over the top.
 
-### Motion
+Every push to `main` also produces CI artifacts on the [Actions page](https://github.com/smashsus/agent-studio/actions/workflows/build-apk.yml): `agent-studio-release-apk`, `agent-studio-debug-apk` and `agent-studio-test-reports`.
 
-- Switching tabs uses a short cross-fade with a small horizontal slide (about 220 ms); sub-pages do not animate on scroll.
-- Buttons, tag buttons and dock items spring-scale to 96.5% while pressed.
-- The Gooey Plus in the Overlay preview plays one 700 ms reveal and then stays still. There are no infinite animations in the app, so nothing invalidates per frame while idle.
+---
 
-| Tab | What lives there |
-| --- | --- |
-| **Agent** | Start/Stop, setup checklist (Screen access, Display over other apps, active Model provider), console shortcut, memory status, saved routines with delete, safety note |
-| **Models** | Saved providers with Use / Edit / Delete, plus an add/edit page with validation and optional embedding model settings |
-| **Overlay** | Live preview and controls for the floating console: size, shape, opacity, behaviour, position reset, **Match active model** palette toggle and manual accent swatches |
-| **Prompt** | Read-only view of the system prompt, copy button, loop explanation and limits |
+## Overview
+
+Agent Studio 1.5 is a rewrite. The earlier chat/workspace app (local Markdown context, skills, MCP, GitHub browser, swarm, 31 tools) has been removed and replaced by one job: **operate the phone for you from a plain-text command.**
+
+- **Provider-neutral.** Any OpenAI-compatible `/chat/completions` endpoint works: OpenAI, OpenRouter, a proxy, or Ollama / llama.cpp on your LAN. Keep several providers saved and switch with one tap.
+- **Accessibility-tree screen reading.** The agent never sees pixels. Each step it gets a compact numbered list of visible controls — text, type, state, bounds and supported actions. Password fields are skipped.
+- **Strict JSON plans.** The model returns one JSON object with a short thought, up to 8 actions, a `done` flag and a final message. The phone's local executor performs every action; the model never runs code.
+- **Memory with embeddings.** An optional embedding model (`nomic-embed-text` is the recommended default) detects stuck screens and recalls the action trace of similar past commands — two small jobs around the planner, never planning itself.
+- **Black-and-white app, model-coloured console.** The app chrome is pure white, near-black ink, hairline rules and no cards. The floating console takes the active model's palette (white/silver OpenAI, orange Claude, rainbow Gemini, blue DeepSeek, distinct colours for open-weight families) with a Gooey Plus mark.
+
+---
+
+## Core capabilities
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Screen control from text
+Type a command like `Open YouTube, search for lofi hip hop and play the first result` in the floating console. The agent snapshots the screen, plans, acts and re-reads until the task is done or 12 steps have passed.
+
+</td>
+<td width="50%" valign="top">
+
+### Small, fixed action set
+`tap`, `long_press`, `type` (with optional Enter/submit), `press_enter`, `scroll` in four directions, `back`, `home`, `recents`, `notifications`, `open_app`, `open_url` and `wait`. Nothing else can be called.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Optional embedding memory
+Add `nomic-embed-text` (Ollama, llama.cpp, LM Studio, OpenAI embeddings) to a provider. Loop detection nudges the model when a screen barely changes and stops a run after three stuck steps. Routine recall reuses traces from similar past commands.
+
+</td>
+<td width="50%" valign="top">
+
+### Multiple encrypted providers
+Save as many endpoints as you like, each with its own name, model, base URL and Android Keystore AES-GCM encrypted API key. Remote endpoints require HTTPS; plain HTTP is allowed only for localhost and LAN addresses.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Editable floating console
+Width, opacity, corner radius, accent colour, auto-collapse while working, start position and drag-anywhere positioning, all applied live and saved. Match the active model's palette or pick a fixed accent swatch.
+
+</td>
+<td width="50%" valign="top">
+
+### Inspectable system prompt
+The Prompt tab shows the exact system message sent before every step, with a copy button: output contract, snapshot format, action reference, working method, memory notes, safety and worked examples.
+
+</td>
+</tr>
+</table>
+
+---
+
+## Download and install
+
+### Requirements
+- **OS:** Android 8.0 (API 26) or newer (target SDK 36).
+- **Network:** access to your chosen model endpoint. HTTPS for remote hosts; HTTP is accepted for `localhost`, `127.0.0.1`, `::1`, `10.0.2.2`, `*.local`, `192.168.*`, `10.*` and `172.16–31.*`.
+- **Permissions:** Accessibility (screen reading and actions), Display over other apps (floating console) and notifications on Android 13+.
+
+### Install
+1. Open the [latest release](https://github.com/smashsus/agent-studio/releases/latest) and download `Agent-Studio-v<version>.apk` (or the debug APK if you want to report a bug).
+2. Verify the checksum if you want: `sha256sum Agent-Studio-v1.5.0.apk` against `SHA256SUMS.txt` on the release.
+3. Open the APK on your device and allow "Install unknown apps" for your browser or file manager if asked.
+
+---
+
+## Quick setup
+
+### 1. Add a chat provider
+Open **Models → Add provider** and fill in:
+
+| Field | OpenAI example | Ollama on your LAN |
+| :--- | :--- | :--- |
+| Name (optional) | `OpenAI` | `Ollama` |
+| API endpoint | `https://api.openai.com/v1` | `http://192.168.1.20:11434/v1` |
+| Model ID | `gpt-4.1-mini` | `qwen3` |
+| API key | `sk-…` | leave empty |
+
+Tap **Save provider**, then **Use** on the provider you want. Add more at any time; **Edit** keeps the saved key when you leave the key field blank.
+
+### 2. Optional: turn on embedding memory
+Still in the provider editor, fill the **Embedding model** section:
+
+| Field | Ollama on your LAN | OpenAI embeddings |
+| :--- | :--- | :--- |
+| Embedding model | `nomic-embed-text` | `text-embedding-3-small` |
+| Embedding endpoint (optional) | leave blank to reuse `/v1` | leave blank or set a different URL |
+| Embedding API key (optional) | leave blank | leave blank to reuse the chat key |
+
+The app calls `POST {endpoint}/embeddings` with `{"model":"nomic-embed-text","input":"…"}`. Clearing the embedding model turns memory off and drops the stored embedding endpoint and key. Leaving it blank is fully supported: the agent runs with prompt rules only.
+
+### 3. Grant the two permissions
+On the **Agent** tab:
+
+1. **Screen access → Enable** opens Android Accessibility settings. Turn on **Agent Studio**. Password fields are excluded from snapshots.
+2. **Display over other apps → Allow** grants overlay permission for the floating console.
+3. Notifications are requested on the first **Start agent** tap on Android 13+.
+
+### 4. Start and command
+Tap **Start agent**. The floating console appears over whatever app is on screen. Tap **Type a command…**, enter the task and tap **Send**. With auto-collapse on, the console folds into a slim top bar while the agent works; tap it to see the latest thought and action log.
+
+---
+
+## How to use each feature
+
+### 1. Agent tab
+- **Start / Stop.** Starts or stops the foreground overlay service. If a provider, screen access, overlay access or notification permission is missing, the button walks you to the missing step instead of failing silently.
+- **Setup checklist.** Live status for Screen access, Display over other apps and the active Model provider.
+- **Memory.** Shows whether loop detection and routine recall are on and which embedding model they use, with a shortcut to add one.
+- **Saved routines.** Each successful run with an embedding model configured is stored on-device (newest 24). Rows show the command, step count and use count. **Delete** removes a routine after a confirm tap.
+
+### 2. Models tab
+- **Providers list.** Each row shows the display name, model ID, palette label with host, and the embedding model when set. **Use** switches the active provider, **Edit** opens the editor, **Delete** asks for confirmation.
+- **Palette preview.** While typing a model ID the editor shows which floating-console palette that model resolves to, with swatch bars.
+- **Validation.** Remote endpoints must be HTTPS, a model ID is required, and non-local endpoints need a key. Embedding settings are validated with the same rules but are never required.
+
+### 3. Overlay tab
+- **Live preview** of the floating console with your current settings, including the model palette and Gooey Plus mark.
+- **Size & shape.** Width, corner radius, opacity.
+- **Behaviour.** Auto-collapse while working, start at bottom, reset stored position.
+- **Palette.** **Match active model** on by default; turn it off to pick a manual accent colour. Every change applies to the running overlay immediately.
+
+### 4. Prompt tab
+- Read-only view of `AgentPrompt.SYSTEM`, the exact system message for every run, with a copy button.
+- Loop explanation and privacy limits: password fields skipped, no raw pixels, routines stored locally.
+
+### 5. Floating console
+- **Header.** Drag with the grip to move anywhere; the position is remembered. Tap to expand or collapse. `×` stops the service.
+- **Model tint.** The console gradient, status label, Send button and Gooey Plus mark follow the active model's palette and restyle live when you switch providers.
+- **Toasts.** A short confirmation appears when the console opens and when it closes, alongside the persistent notification.
+- **Stopping.** `×` on the console, **Stop agent** in the notification, or **Stop agent** in the app. Sending a new command cancels the current run and starts fresh.
+
+### 6. Loop detection
+With an embedding model on, each screen's labels are embedded and compared with the previous screen using cosine similarity:
+
+- Similarity **≥ 0.975** counts as an unchanged screen. The next user message gets a *Note from the engine* telling the model its last actions had little effect and to try a different control, scroll or press Back.
+- Three unchanged screens in a row stop the run with a clear "stuck" message instead of burning the remaining steps.
+- Any change resets the streak. Embedding calls time out after 8 seconds; a failure is ignored and the run continues.
+
+### 7. Routine recall
+- When a run finishes with `done: true` and at least one action, the command, its action trace and the command embedding are saved as a routine.
+- A routine whose command is within **≥ 0.90** similarity is refreshed instead of duplicated.
+- On a new command, the closest routine at **≥ 0.72** similarity is added to the first user message as a strategy hint, with a warning that the node IDs in it are stale. The planner still reads the current snapshot before acting.
+
+### 8. Model palettes
+| Model family | Palette |
+| :--- | :--- |
+| OpenAI / ChatGPT | Silver-white with charcoal ink |
+| Anthropic Claude | Orange |
+| Google Gemini | Rainbow gradient |
+| DeepSeek | Blue |
+| xAI Grok, Llama, Mistral, Qwen, Gemma, Phi, GLM, Kimi, Cohere | Distinct family colours |
+| Local or unrecognised | Teal-green fallback |
+
+The app chrome stays black and white. Model colours appear only in the floating console and its Overlay tab preview.
+
+---
 
 ## How it works
 
 ```
-Agent tab (permissions + active provider)  ->  floating console  ->  AgentEngine
-                                                                        |
-                        model endpoint  <-  prompt + screen tree  ->  JSON plan
-                                                                        |
-                        Accessibility service  <-  tap / type / scroll / global actions
-                                                                        |
-                        fresh screen tree  ->  next step ... until done or 12 steps
+Agent tab (permissions + active provider)
+        │
+        ▼
+Floating console ──► AgentEngine
+                        │
+        ┌───────────────┼────────────────────────────┐
+        ▼               ▼                            ▼
+ embed command    chat endpoint               embed screen labels
+ (recall routine)  prompt + snapshot           (loop detection)
+        │               │                            │
+        │               ▼                            │
+        │        JSON plan (≤ 8 actions)             │
+        │               │                            │
+        │               ▼                            │
+        │     Accessibility service  ── tap / type / scroll / global actions
+        │               │
+        │               ▼
+        │        fresh snapshot ──► next step … until done or 12 steps
+        │               │
+        └──────► on done: save routine (command + trace + vector)
 ```
 
-The agent loop is a small Kotlin coroutine in `agent/AgentEngine.kt`. It keeps a bounded conversation (system prompt, original task, and the latest snapshots), retries once when a reply is not valid JSON, and stops after 12 steps or when the model marks the task done. With an embedding model configured it also embeds the command (for routine recall), each screen (for loop detection), and saves the finished action trace as a routine stored in SharedPreferences.
-
-```
-POST {embedBaseUrl}/embeddings   {"model":"nomic-embed-text","input":"..."}   ->  data[0].embedding
-```
+- **Engine.** `agent/AgentEngine.kt` keeps a bounded conversation: the system prompt, the original task and the latest snapshot pairs (trimmed to 10 messages). An invalid reply is retried once with a correction message; a second failure ends the run with a readable error.
+- **Parser.** `agent/AgentPlan.kt` finds the first complete JSON object by tracking brace depth and string state, so prose and code fences around the JSON do not break a run.
+- **Snapshot.** `agent/ScreenSnapshot.kt` walks the accessibility tree breadth-first and renders numbered nodes such as `[12] EditText "Search" hint="Search" id=search edit click bounds=[40,180][980,260]`, capped at 140 nodes.
+- **Network.** `net/OpenAiClient.kt` is a small OkHttp client for `/chat/completions` and `/embeddings` with no streaming. Remote hosts must be HTTPS.
+- **Storage.** SharedPreferences hold providers (keys encrypted individually with Android Keystore AES-GCM), overlay settings and routines. There is no database.
 
 ### Project layout
 
-| Path | Responsibility |
-| --- | --- |
-| `app/src/main/java/com/smashsus/agentstudio/ui/HomeScreen.kt` | App shell: tab state, ambient backdrop, floating dock |
-| `.../ui/AgentTab.kt` | Start/Stop, permission launchers, setup checklist |
-| `.../ui/ModelsTab.kt` | Provider list, add/edit form, validation |
+| Path | Role |
+| :--- | :--- |
+| `app/src/main/java/com/smashsus/agentstudio/MainActivity.kt` | Single-activity Compose entry point, edge-to-edge light bars |
+| `.../ui/HomeScreen.kt` | App shell: tab state with animated transitions, flat white dock |
+| `.../ui/AgentTab.kt` | Start/Stop, permission launchers, setup checklist, memory status, saved routines |
+| `.../ui/ModelsTab.kt` | Provider list, add/edit form with optional embedding settings, validation |
 | `.../ui/OverlayTab.kt` | Live overlay preview and customisation controls |
-| `.../ui/PromptTab.kt` | System prompt inspector and loop notes |
+| `.../ui/PromptTab.kt` | System prompt inspector, loop notes and privacy bullets |
 | `.../ui/Glass.kt`, `AgentTheme.kt` | Monochrome components, sliders, fields, dock glyphs, theme |
 | `.../ui/GooeyPlus.kt` | Compose Gooey Plus mark used in the overlay preview |
-| `.../data/ModelPalette.kt` | Model-family → colour palette mapping |
-| `.../overlay/AgentOverlayService.kt` | Foreground service, window flags, drag/resize, live settings |
-| `.../overlay/OverlayPanel.kt` | Programmatic floating console: collapsed bar, console, typing mode, glass appearance, model tint |
+| `.../data/ModelPalette.kt` | Model-family → colour palette mapping and white-safe accents |
+| `.../overlay/AgentOverlayService.kt` | Foreground service, window flags, drag/resize, live settings, toasts |
+| `.../overlay/OverlayPanel.kt` | Programmatic floating console: collapsed bar, console, typing mode, model tint |
 | `.../overlay/GooeyPlusView.kt` | Animated Gooey Plus mark drawn in the console header |
-| `.../overlay/OverlayRuntime.kt` | Shared running state and live overlay settings flow |
-| `.../agent/AgentEngine.kt` | Snapshot → model → parse → act → snapshot loop, with optional embedding recall and loop checks |
+| `.../overlay/OverlayRuntime.kt` | Shared running state, live overlay settings and palette flows |
+| `.../agent/AgentEngine.kt` | Snapshot → model → parse → act → snapshot loop with optional embedding recall and loop checks |
 | `.../agent/LoopDetector.kt` | Turns per-step screen similarity into loop nudges and a stuck stop |
-| `.../data/Routines.kt` | Routine model, cosine similarity, recall hint, routine memory, storage codec |
-| `.../agent/AgentPrompt.kt` | System prompt, action reference and history trimming |
+| `.../agent/AgentPrompt.kt` | System prompt, action reference, user-message builders, history trimming |
 | `.../agent/AgentPlan.kt` | JSON plan parser and action types |
-| `.../agent/ScreenSnapshot.kt` | Accessibility tree to compact model-readable text |
+| `.../agent/ScreenSnapshot.kt` | Accessibility tree to compact model text and embedding text |
 | `.../accessibility/AgentAccessibilityService.kt` | Screen capture, gesture dispatch and node actions |
 | `.../net/OpenAiClient.kt` | OpenAI-compatible `/chat/completions` and `/embeddings` client |
-| `.../data/Provider.kt`, `AgentStore.kt` | Multi-provider storage (with optional embedding settings), validation rules, JSON codec, routine storage, legacy migration |
+| `.../data/Provider.kt`, `AgentStore.kt` | Multi-provider storage with optional embedding settings, validation rules, codec, routine storage, legacy migration |
+| `.../data/Routines.kt` | Routine model, cosine similarity, recall hints, routine memory, storage codec |
 | `.../data/OverlaySettings.kt`, `OverlaySettingsStore.kt` | Overlay customisation model and persistence |
 | `.../data/SecretVault.kt` | Android Keystore AES-GCM encryption for API keys |
+| `app/src/test/...` | 64 pure-JVM unit tests across 9 classes |
 
-## Requirements
-
-- Android 8.0 (API 26) or newer.
-- An OpenAI-compatible chat completions endpoint, model ID and API key. HTTPS is required for remote hosts; plain HTTP is allowed only for localhost and private LAN addresses so a local model server can be used.
-- The model needs to follow a strict JSON-only response format reliably. Tool/function-calling support is not required. Vision is not required because the agent reads the accessibility tree rather than screenshots.
-
-## Install and set up
-
-1. Install the debug APK from the [GitHub Actions artifact](../../actions) for the latest `main` build (or build it yourself — see below).
-2. Open **Agent Studio**.
-3. Open the **Models** tab and tap **Add provider**. Enter the API endpoint (for example `https://api.openai.com/v1`), the model ID and the API key, optionally a name, and tap **Save provider**. Add more providers the same way and use **Use** to choose the active one. The key is encrypted with Android Keystore and is never placed in prompts.
-   - Optional: in the same editor, set **Embedding model** to `nomic-embed-text` to turn on loop detection and routine recall. For Ollama on your LAN leave **Embedding endpoint** and **Embedding API key** empty so they reuse the chat ones (for example chat endpoint `http://192.168.1.20:11434/v1`, chat model `qwen3`, embedding model `nomic-embed-text`).
-   - Upgrading from the single-provider build? Your saved endpoint is migrated automatically as **My provider**.
-4. Back on the **Agent** tab, tap **Enable** next to **Screen access** and turn on Agent Studio under Android Accessibility settings. Password fields are excluded from snapshots.
-5. Tap **Allow** next to **Display over other apps** and grant the permission. This is required for the floating console.
-6. Optional: open the **Overlay** tab to tune width, opacity, corner radius, colour mode (follow the model palette or pick a fixed accent), auto-collapse and start position. **Prompt** shows exactly what the model is told.
-7. Tap **Start agent**. Allow notifications when asked (Android 13+) so the foreground console has a visible notification.
-8. The console appears over the screen. Tap **Type a command…**, enter something like `Open YouTube, search for lofi hip hop and play the first result`, and tap **Send**.
-
-While the agent works, the console collapses to a slim bar (unless you turned auto-collapse off). Drag the header with the six-dot grip to move it anywhere; the position is remembered. Tap the bar to see the latest thought and action log; tap **MINIMIZE** to fold it again.
-
-## Build
-
-Requirements: JDK 21 and Android SDK platform 36 / build-tools matching AGP 9.1.1.
+### Tests
 
 ```bash
-# Tests (pure JVM, no device needed)
+./gradlew :app:testDebugUnitTest
+```
+
+| Suite | Tests | Covers |
+| :--- | :---: | :--- |
+| `AgentPlanParserTest` | 8 | JSON extraction, action parsing, limits, errors |
+| `AgentPromptTest` | 8 | Prompt contract, action coverage, routine hint and loop note placement |
+| `LoopDetectorTest` | 3 | Streak counting, reset on change, messages |
+| `ModelPaletteTest` | 8 | Family mapping, white-background accents and fills |
+| `OverlaySettingsTest` | 4 | Clamping, sanitising, flow defaults |
+| `ProviderCodecTest` | 7 | Encryption round trips, embedding fields, legacy payloads |
+| `RoutinesTest` | 11 | Cosine similarity, recall thresholds, routine memory, codec, provider rules |
+| `EmbeddingClientTest` | 7 | `/embeddings` URL resolution, config rules, response parsing |
+| `OpenAiClientTest` | 8 | Chat URL resolution, local HTTP rules, chat response parsing |
+
+---
+
+## Build and release
+
+Requirements: JDK 21, Android SDK platform 36 and Gradle 9.3.1 (or use `./gradlew`).
+
+```bash
+# Unit tests
 ./gradlew :app:testDebugUnitTest
 
 # Debug APK -> app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleDebug
+
+# Release APK -> app/build/outputs/apk/release/app-release.apk
+./gradlew :app:assembleRelease
 ```
 
-The GitHub Actions workflow `.github/workflows/build-apk.yml` runs the same tests and uploads `app-debug.apk` as the `agent-studio-debug-apk` artifact on every push to `main`.
+**Signing.** `debug.keystore` is committed so every debug and release build from CI shares one stable signature and updates install over the top. To sign with your own upload key instead, set repository secrets or environment variables `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD`; the release signing config picks them up and falls back to the shared keystore when they are absent.
 
-The debug build uses `debug.keystore` at the repo root; CI generates one if it is missing. Release builds expect `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` for the `upload` key.
+**Releasing.** The GitHub Actions workflow `.github/workflows/build-apk.yml` runs tests, builds both APKs and uploads them as artifacts on every push to `main`. Pushing a tag matching `v*` runs the same build and then publishes a GitHub Release with `Agent-Studio-v<version>.apk`, `Agent-Studio-v<version>-debug.apk` and `SHA256SUMS.txt`:
+
+```bash
+git tag v1.6.0
+git push origin v1.6.0
+```
+
+---
 
 ## Privacy and safety
 
-- Screen snapshots and commands are sent to the active model provider you configure. The endpoint's own data handling terms apply.
+- Screen snapshots and commands are sent to the active chat provider you configure. The endpoint's own data handling terms apply.
 - With an embedding model configured, the command text and the visible screen labels are also sent to the embedding endpoint. Saved routines (command, action trace and embedding vector) stay on the device and can be deleted from the Agent tab.
-- API keys are encrypted at rest with an Android Keystore AES-GCM key and sent only to the configured endpoint.
+- API keys are encrypted at rest with an Android Keystore AES-GCM key and sent only to their configured endpoint. They are never placed in prompts.
 - The accessibility service skips nodes marked as password fields. It does not read notifications or capture raw pixels.
-- The model is instructed not to enter payment details or confirm purchases, transfers, legal agreements or account deletion unless you explicitly asked for that exact action. That is a prompt-level guardrail, not a hard technical lock: review what the agent is doing and stop it if it goes off track.
-- Overlay access and Accessibility access can be revoked at any time in Android Settings.
+- The model is instructed never to type passwords, OTP codes, card numbers or banking details, not to confirm purchases, transfers, legal agreements or account deletion unless you explicitly asked for that exact action, and never to claim success it did not see. These are prompt-level guardrails, not a hard technical lock: review what the agent does and stop it if it goes off track.
+- Overlay access and Accessibility access can be revoked at any time in Android Settings. This build is text-command screen control only; voice input, vision and background autonomy are not included.
+
+---
+
+## Version history
+
+| Version | Highlights |
+| :--- | :--- |
+| **1.5.0** | Optional embedding model per provider (`nomic-embed-text`), loop detection, routine recall, saved routines list, memory section in Agent tab, release pipeline with signed release APK and SHA256SUMS |
+| 1.4.0 | Black-and-white app theme, Gooey Plus only on the floating console, rewritten system prompt with worked examples, new launcher icon, tab transitions and press feedback |
+| 1.3.0 | White background, no cards, flat hairline layout, reveal-only Gooey Plus for a smooth launch |
+| 1.2.0 | Model-tinted floating console, Gooey Plus mark, overlay "Match active model", open/close toasts |
+| 1.1.0 | Multi-provider store, editable floating overlay, prompt inspector, Square-inspired UI (previous workspace app) |
+| 1.0.0 | Initial Agent Studio workspace release (previous app) |
+
+---
 
 ## Credits
 
-- Inspired by [BUADive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeell: a fast, local-first computer-use agent for desktop. Agent Studio brings the same DOM-first, act-and-recheck idea to Android's accessibility tree.
-- Early interface direction inspired by [Square](https://github.com/Lelonio/Square): dock navigation and tactile sliders. No Square code is used.
-- Fonts: Space Grotesk and JetBrains Mono (SIL Open Font License).
+- Agent direction inspired by [BUADive](https://github.com/AliSharjeell/BUADive).
+- Interface lineage inspired by [Square](https://github.com/Lelonio/Square): dock navigation and tactile sliders. No Square code is used.
+
+<div align="center">
+
+**Agent Studio** — your phone, on your word.
+
+[![Download APK](https://img.shields.io/badge/Download_for_Android-Latest_APK-2ea44f?style=for-the-badge&logo=android&logoColor=white)](https://github.com/smashsus/agent-studio/releases/latest)
+
+</div>
